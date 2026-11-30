@@ -198,7 +198,7 @@
   watchAll('.heading-line:last-child', title, 280);
   watchAll('.aside-byline, .intro-main > p, .cabin-details p, .reviews-credit, .tour-inner > p:not(.cabin-eyebrow), .stay-options p, .contact-intro p', copy, 85);
   watchAll('.cabin-details h3, .stay-options h3', copy);
-  watchAll('.hero-cta, .blueprint-link, .expand-slides, .reviews-source, .reviews-date, .tour-inner .cabin-action, .stay-options .cabin-action', ink, 115);
+  watchAll('.hero-actions, .blueprint-link, .expand-slides, .reviews-source, .reviews-date, .tour-inner .cabin-action, .stay-options .cabin-action', ink, 115);
   document.querySelectorAll('.facts li').forEach((item, index) => watch(item, copy, Math.min(index, 3) * 45));
   // The viewport observer also respects the review lane's horizontal clip.
   watchAll('.review-lane time', ink);

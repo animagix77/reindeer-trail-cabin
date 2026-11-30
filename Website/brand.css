@@ -30,6 +30,7 @@
 .cabin-eyebrow {
   font: 600 .77rem/1.4 var(--sans);
   letter-spacing: .17em;
+  text-wrap: balance;
   text-transform: uppercase;
 }
 .cabin-kicker { display: flex; align-items: center; gap: .8rem; }
