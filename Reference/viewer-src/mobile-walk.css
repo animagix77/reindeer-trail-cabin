@@ -38,9 +38,9 @@
     justify-self: stretch;
     width: auto;
     min-width: 0;
-    border-radius: 7px;
+    border-radius: 5px;
   }
-  #tour-controls #views { padding: 1px 3px 1px 7px; }
+  #tour-controls #views { padding: 0 0 0 7px; }
   .view-picker { flex: 1 1 0; min-width: 0; padding: 0; }
   .view-picker > span { display: none; }
   #tour-controls #location {
@@ -58,7 +58,7 @@
   }
   #views button { border-left: 1px solid var(--hud-line); border-radius: 0; }
   #views .site-return { max-width: 5em; padding-inline: 5px; font-size: .78rem; }
-  #views #party-toggle { max-width: 8.5em; padding-inline: 5px; overflow-wrap: anywhere; }
+  #views .chat-launch { padding-inline: 9px; }
   #tour-controls #scene-panel { gap: 7px; padding-inline: 9px; }
   .time-setting { min-width: 0; }
   .time-setting:has(#scene-hour:disabled) {
@@ -81,7 +81,7 @@
   #tools nav {
     display: inline-flex;
     flex-wrap: nowrap;
-    border-radius: 7px;
+    border-radius: 5px;
     width: min(100%, 360px);
   }
   #tools nav button { flex: 1 1 auto; padding-inline: 5px; white-space: nowrap; }

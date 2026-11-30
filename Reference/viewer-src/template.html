@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1b3336"><link rel="icon" href="data:,"><meta name="description" content="Take a self-guided 3D walkthrough of The Reindeer Trail, a woodland cabin in Smallwood, New York. Explore the rooms and grounds at your own pace."><title>The Reindeer Trail · 3D cabin walkthrough</title>
 %%BRAND_STYLES%%
 <style>
-:root{--paper:var(--cabin-paper);--pine:var(--cabin-ink);--rust:#9a4327;font-family:var(--sans);color:var(--pine);background:var(--paper);color-scheme:light}*{box-sizing:border-box}body{margin:0}main{position:relative;height:100vh;height:100dvh;min-height:300px;overflow:hidden;background:radial-gradient(ellipse at 40% 38%,#fff 0%,#f5f8f6 38%,#dce6e0 100%)}header{position:absolute;top:clamp(18px,4.5vw,58px);left:clamp(18px,4.5vw,70px);pointer-events:none}h1{font-family:var(--serif);font-size:clamp(2rem,4.5vw,4.4rem);font-weight:400;letter-spacing:-.065em;line-height:1.06;margin:0}header p{font-size:1rem;letter-spacing:.012em;margin:.45rem 0 0;color:#40564d}.view{position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-4px;touch-action:none}.dock{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center}nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;padding:5px;border:1px solid #bdc9c0;border-radius:24px;background:#fdfefd;box-shadow:0 7px 23px #1a31291a}button{min-height:42px;min-width:42px;font:inherit;font-size:.9rem;font-weight:550;border:0;border-radius:18px;background:transparent;color:#263d35;padding:7px 13px;cursor:pointer}button[aria-pressed=true]{background:#dce9df;color:#173d29}button:hover{background:#edf1ee}button:focus-visible,.view:focus-visible{outline:2px solid #296743}.zoom{font-size:1.4rem;font-weight:400;padding:0}.hint{color:#40564d;margin:0 0 10px;font-size:.84rem}[hidden]{display:none!important}@media(max-width:520px){header{top:20px}button{padding:6px 10px}.dock{bottom:max(14px,env(safe-area-inset-bottom))}.hint{font-size:.78rem}header p{font-size:.9rem}}@media(max-height:470px){header{top:12px;left:20px}h1{font-size:2rem}.dock{bottom:10px}.hint{display:none}}
+:root{--paper:var(--cabin-paper);--pine:var(--cabin-ink);--rust:#9a4327;font-family:var(--sans);color:var(--pine);background:var(--paper);color-scheme:light}*{box-sizing:border-box}body{margin:0}main{position:relative;height:100vh;height:100dvh;min-height:300px;overflow:hidden;background:radial-gradient(ellipse at 40% 38%,#fff 0%,#f5f8f6 38%,#dce6e0 100%)}header{position:absolute;top:clamp(18px,4.5vw,58px);left:clamp(18px,4.5vw,70px);pointer-events:none}h1{font-family:var(--serif);font-size:clamp(2rem,4.5vw,4.4rem);font-weight:400;letter-spacing:-.065em;line-height:1.06;margin:0}header p{font-size:1rem;letter-spacing:.012em;margin:.45rem 0 0;color:#40564d}.view{position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-4px;touch-action:none}.dock{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center}nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;padding:5px;border:1px solid #bdc9c0;border-radius:24px;background:#fdfefd;box-shadow:0 7px 23px #1a31291a}button{min-height:42px;min-width:42px;font:inherit;font-size:.9rem;font-weight:550;border:0;border-radius:4px;background:transparent;color:#263d35;padding:7px 13px;cursor:pointer}button[aria-pressed=true]{background:#dce9df;color:#173d29}button:hover{background:#edf1ee}button:focus-visible,.view:focus-visible{outline:2px solid #296743}.zoom{font-size:1.4rem;font-weight:400;padding:0}.hint{color:#40564d;margin:0 0 10px;font-size:.84rem}[hidden]{display:none!important}@media(max-width:520px){header{top:20px}button{padding:6px 10px}.dock{bottom:max(14px,env(safe-area-inset-bottom))}.hint{font-size:.78rem}header p{font-size:.9rem}}@media(max-height:470px){header{top:12px;left:20px}h1{font-size:2rem}.dock{bottom:10px}.hint{display:none}}
 
 #activity{position:absolute;z-index:3;bottom:100px;right:clamp(14px,4vw,65px);width:min(310px,calc(100vw - 28px));padding:13px 15px;background:#fafcf9f5;color:#253c34;border:1px solid #c3cbc2;border-radius:16px;box-shadow:0 4px 22px #101b1833;max-height:calc(100dvh - 180px);overflow:auto}
 .activity-title,.activity-actions,.activity-choice{display:flex;align-items:center;justify-content:space-between;gap:5px}
@@ -50,7 +50,7 @@
 .welcome-copy .welcome-location{color:var(--rust);font:600 .77rem/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;margin:0 0 16px}
 #welcome-title{font:400 clamp(2.8rem,5.2vw,4.7rem)/.94 var(--serif);letter-spacing:-.035em;color:var(--pine);margin:0 0 24px;text-wrap:balance}
 .welcome-copy p{margin:0 0 14px}.welcome-photo{display:block;min-height:100%;height:100%;object-fit:cover;object-position:55% 60%;min-width:0;position:absolute;inset:0 0 0 auto;width:55%}
-#welcome-start{margin-top:10px;background:var(--pine);color:var(--paper);padding:12px 19px;border-radius:100px;display:inline-flex;gap:20px;align-items:center;justify-content:center;min-width:10rem;min-height:45px}
+#welcome-start{margin-top:10px;background:var(--pine);color:var(--paper);padding:12px 19px;border-radius:4px;display:inline-flex;gap:20px;align-items:center;justify-content:center;min-width:10rem;min-height:45px}
 #welcome-start:enabled:hover{background:#365541}#welcome-start span+span{font-size:1.15rem;line-height:1}
 #welcome-start:disabled{background:#d6d6d3;color:#484846;cursor:default}#welcome-start:disabled span+span{display:none}
 #welcome-close{position:absolute;right:12px;top:12px;width:35px;height:35px;min-width:35px;min-height:35px;display:grid;place-content:center;line-height:1;padding:0;border-radius:50%;background:#f6f3e8ee;color:#293e2d;font-size:1.4rem}
@@ -74,15 +74,21 @@
 #party-close{position:absolute;right:12px;top:10px;min-width:36px;min-height:36px;padding:0;font-size:1.5rem}
 #party p{font-size:.9rem;line-height:1.45}#party-note{margin:0 0 14px}#party-status{margin:12px 0 0}#party-status:empty{display:none}
 #party label,#party legend{display:block;font-size:.85rem;font-weight:650;padding:0;margin:10px 0 5px}
-#party input:not([type=radio]){display:block;width:100%;min-width:0;max-width:100%;font:inherit;color:#233a30;background:white;border:1px solid #a8b9aa;padding:10px 12px;border-radius:8px}
+#party input:not([type=radio]){display:block;width:100%;min-width:0;max-width:100%;font:inherit;color:#233a30;background:white;border:1px solid #a8b9aa;padding:10px 12px;border-radius:4px}
 #party .pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:stretch}
-#party button.action{background:#345842;color:white;border-radius:9px;white-space:nowrap}
-#party-people{display:grid;gap:5px}.party-person{display:flex;gap:5px;align-items:center;min-width:0}
-.party-person>span,.party-person>button{min-width:0;min-height:29px;font-size:.8rem;line-height:1.35;padding:5px 8px;text-align:left;overflow-wrap:anywhere;color:#365940;border-radius:7px;background:#e9eee5}
-.party-person>.place{margin-left:auto;background:transparent;color:#385846;text-decoration:underline;white-space:nowrap}
+#party button.action{background:var(--pine);color:var(--paper);border-radius:4px;min-height:44px;padding-inline:16px;white-space:nowrap}
+#party-people{display:flex;flex-wrap:wrap;gap:4px 8px}.party-person{display:flex;gap:5px;align-items:center;min-width:0}
+.party-person>span,.party-person>button{min-width:0;min-height:29px;font-size:.8rem;line-height:1.35;padding:4px 0;text-align:left;overflow-wrap:anywhere;color:#365940;border-radius:2px;background:transparent}
+.party-person>button{text-decoration:underline;text-underline-offset:3px}.party-person>.place{margin-left:auto;background:transparent;color:#385846;text-decoration:underline;white-space:nowrap}
 #party-log{max-height:150px;overflow:auto;overscroll-behavior:contain;margin:12px 0 5px;padding:2px 3px}
 #party-log:empty{display:none}#party-log p{margin:3px 0;overflow-wrap:anywhere}#party-leave{margin:8px 0 0;padding:6px 0;background:transparent;text-decoration:underline}
 #party [hidden]{display:none}#party input:focus-visible,#party button:focus-visible{outline:2px solid #3d624a;outline-offset:2px}
+.chat-roster{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.chat-roster h3{margin:0 0 3px;font:650 .82rem/1.4 var(--sans)}
+.chat-share{margin-top:8px}
+.chat-share summary{width:fit-content;padding:8px 0;font-size:.85rem;cursor:pointer}
+.chat-share summary:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+.chat-share .pair{margin-bottom:7px}
 
 #water-notes{width:min(460px,calc(100vw - 24px));max-width:calc(100vw - 16px);max-height:calc(100dvh - 24px);margin:auto;padding:clamp(20px,4vw,32px);overflow:auto;overscroll-behavior:contain;border:1px solid #c6cebd;border-radius:16px;color:#203a2c;background:#faf9f2;box-shadow:0 20px 70px #0b21194d;color-scheme:light}
 #water-notes::backdrop{background:#15281fa3}
@@ -196,25 +202,25 @@ main{
 .tour-brand h1{font:400 clamp(1.5rem,2.5vw,2.65rem)/.92 var(--serif);letter-spacing:-.035em;margin:0;text-wrap:balance}
 .tour-brand p{font:600 .78rem/1.2 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:var(--ink);margin:.38rem 0 0}
 #views,#scene-panel,.dock nav,#activity,#woodwork{background:var(--hud);border:1px solid var(--hud-line);border-radius:5px;color:var(--ink);box-shadow:0 3px 16px #0a161b38}
-#tour-controls #views{grid-area:nav;justify-self:end;display:flex;flex-wrap:nowrap;gap:1px;padding:1px 3px;pointer-events:auto}
-.view-picker{display:flex;align-items:center;gap:5px;min-width:0;padding-left:6px;color:var(--sub);font-size:.78rem}
+#tour-controls #views{grid-area:nav;justify-self:stretch;display:flex;flex-wrap:nowrap;gap:0;padding:0;align-items:stretch;pointer-events:auto}
+.view-picker{display:flex;flex:1 1 auto;align-items:center;gap:5px;min-width:0;padding-left:6px;color:var(--sub);font-size:.78rem}
 html.shoveling #scene-deer{display:none}
 html.sledding main>:not(canvas){display:none!important}
-#sled-trip[open]{--hud:#21382ff5;--ink:#fff4dc;--hud-line:#e4d6b457;display:flex;align-items:flex-start;justify-content:flex-start;position:fixed;inset:0;background:transparent;color:var(--ink);margin:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));box-sizing:border-box;width:100%;height:100%;max-height:none;max-width:none;border:0;touch-action:none;overflow:hidden}
+#sled-trip[open]{--hud:#21382ff5;--ink:#fff4dc;--hud-line:#e4d6b457;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;position:fixed;inset:0;background:transparent;color:var(--ink);margin:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));box-sizing:border-box;width:100%;height:100%;max-height:none;max-width:none;border:0;touch-action:none;overflow:hidden}
 #sled-trip::backdrop{background:transparent;backdrop-filter:none}
-.sled-card{background:var(--hud);border:1px solid var(--hud-line);border-radius:8px;padding:12px 16px;text-align:left;box-shadow:0 3px 16px #15251d33}
+.sled-card{min-width:0;background:var(--hud);border:1px solid var(--hud-line);border-radius:5px;padding:12px 16px;text-align:left;box-shadow:0 3px 16px #15251d33}
 .sled-card h2{font:400 1.65rem/1.1 var(--serif);margin:0}
 .sled-card p{margin:4px 0;font-size:.84rem}
-.sled-buttons{display:flex;justify-content:flex-start;gap:8px;margin-top:6px}
+.sled-buttons{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-top:6px}
 .sled-buttons button{background:var(--hud);color:var(--ink);border:1px solid var(--hud-line);padding:8px 12px;border-radius:5px;min-height:44px}
 .sled-buttons #sled-ride{background:var(--ink);color:#25352b}
 .site-return{display:inline-flex;align-items:center;justify-content:center;align-self:stretch;padding:4px 9px;border-left:1px solid var(--hud-line);color:var(--ink);font:600 .84rem/1.1 var(--sans);text-align:center;text-underline-offset:.18em}
 .site-return:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
 #tour-controls select{font-family:inherit;line-height:1.1;font-weight:650;font-size:.83rem;background:transparent;color:var(--ink);border:0;cursor:pointer}
 #tour-controls select option{color:#faf6e9;background:#24332b}
-#views button,.dock nav button{min-height:38px;padding:4px 11px;color:var(--ink);background:transparent;font-size:.83rem;border-radius:7px}
-#location{min-height:38px;max-width:145px}
-#scene-panel{grid-area:sky;justify-self:end;display:flex;align-items:center;gap:9px;width:min(336px,100%);padding:1px 8px;pointer-events:auto}
+#views button,.dock nav button{min-height:44px;padding:4px 12px;color:var(--ink);background:transparent;font-size:.84rem;border-radius:0}
+#location{min-height:44px;max-width:145px}
+#scene-panel{grid-area:sky;justify-self:stretch;display:flex;align-items:center;gap:9px;min-width:0;width:100%;padding:1px 8px;pointer-events:auto}
 .time-setting{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 16px;align-content:center;align-items:center;flex:1;min-width:70px;height:44px;position:relative}
 .time-setting label,.weather-setting>label{color:var(--sub);font-size:.68rem}
 #scene-clock{color:var(--amber);font-size:.73rem;font-weight:650;font-variant-numeric:tabular-nums}
@@ -232,19 +238,19 @@ html.sledding main>:not(canvas){display:none!important}
 #tour-controls button:hover,.dock nav button:hover{background:#f5f6df1a}
 .inside main::before{content:"";position:absolute;pointer-events:none;inset:0;z-index:1;background:linear-gradient(180deg,#1721195e,transparent 18%,transparent 84%,#16211b52)}
 .dock{z-index:3;pointer-events:none}
-.dock nav{display:inline-flex;gap:1px;padding:2px;pointer-events:auto}
+.dock nav{display:inline-flex;flex-wrap:nowrap;align-items:stretch;gap:0;padding:0;pointer-events:auto}
 #hint,#sky-cue{pointer-events:none;color:var(--ink);font-family:inherit;font-weight:500;font-size:.78rem;line-height:1.35;text-shadow:0 1px 3px #000}
 #hint{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 13px;border-radius:6px;background:#15221ee8;padding:4px 9px;margin:0 auto 6px}
 #walk-keys,#walk-keys>span{display:inline-flex;align-items:center;gap:3px}
 #walk-keys{gap:10px;margin-right:6px}
 #walk-keys kbd,#world-action kbd{padding:2px 4px;border:1px solid #faf4d66b;border-radius:3px;font:650 .7rem/1 system-ui}
 #world-action kbd{margin-left:6px;border-color:#3d45375e}
-#sky-cue{position:absolute;z-index:3;left:50%;top:34%;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 28px);width:max-content;margin:0;padding:7px 12px;border-radius:20px;background:#15221ef2}
+#sky-cue{position:absolute;z-index:3;left:50%;top:34%;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 28px);width:max-content;margin:0;padding:7px 12px;border-radius:5px;background:#15221ef2}
 #sky-cue:empty{padding:0}
 #stick{position:absolute;z-index:3;left:max(16px,env(safe-area-inset-left));bottom:var(--pad-bottom);width:var(--pad-size);height:var(--pad-size);border-radius:50%;touch-action:none;background:radial-gradient(circle,#192b23a1,#15282170);border:2px solid #eef2dba6;box-shadow:0 2px 8px #18272038}
 #nub{width:36%;height:36%;position:absolute;left:32%;top:32%;border-radius:50%;background:#eef1ddba;border:1px solid #fcffe9b8;pointer-events:none}
 #world-tools{position:absolute;z-index:3;left:50%;bottom:103px;transform:translateX(-50%);pointer-events:none}
-#world-tools button{pointer-events:auto;min-height:44px;min-width:65px;padding:9px 15px;border:1px solid #f3dbac;border-radius:22px;background:#f0d6a6;color:#25352b;font-size:.88rem;font-weight:650;box-shadow:0 2px 9px #09160d55}
+#world-tools button{pointer-events:auto;min-height:44px;min-width:65px;padding:9px 15px;border:1px solid #f3dbac;border-radius:5px;background:#f0d6a6;color:#25352b;font-size:.88rem;font-weight:650;box-shadow:0 2px 9px #09160d55}
 #world-tools #scene-deer{background:var(--hud);border-color:var(--hud-line);color:var(--ink)}
 html[data-direct-focus] #view{cursor:pointer}
 html[data-grabbable] #view{cursor:grab}
@@ -332,8 +338,33 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 @media(max-width:345px){#scene-panel{gap:4px}.tour-brand h1{font-size:1.15rem}.dock nav button,#views button{padding-inline:7px}}
 #tour-guide,#property-map,#party,#water-notes{background:var(--paper);color:var(--pine);border-color:#c7b590;border-radius:6px}
 #tour-guide h2,#property-map h2,#party h2,#water-notes h2,#woodwork h2,#activity h2{font-family:var(--serif);font-weight:400;letter-spacing:-.025em}
-.dock nav #stay-open{background:#f3ecd9;color:var(--pine);border-radius:100px;font-weight:700}
+.dock nav #stay-open{background:#f3ecd9;color:var(--pine);font-weight:700}
 .dock nav #stay-open:hover{background:#ffedce}
+#views,.dock nav{overflow:hidden}
+#views #map-toggle,.dock nav button:not(:first-child){border-inline-start:1px solid var(--hud-line)}
+.dock nav #flashlight[hidden]+button{border-inline-start:0}
+#views :is(button,a,select):focus-visible,.dock nav button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+:is(#views,#sled-trip) .chat-launch{
+  --chat-fill:#f2c58d;
+  position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;
+  height:44px;padding:0 13px;background:var(--chat-fill);color:#23382c;
+  font:700 .88rem/1 var(--sans);white-space:nowrap;pointer-events:auto
+}
+:is(#views,#sled-trip) .chat-launch:hover{background:#ffdbac}
+.chat-launch i{position:relative;display:inline-block;width:17px;height:12px;margin-bottom:3px;border:1.75px solid currentColor;border-radius:3px}
+.chat-launch i::before{content:"";position:absolute;left:2px;bottom:-4px;width:5px;height:5px;border:solid currentColor;border-width:0 0 1.75px 1.75px;transform:skewY(-32deg);background:var(--chat-fill)}
+.chat-launch i::after{content:"";position:absolute;top:3.5px;left:3px;width:2px;height:2px;border-radius:50%;background:currentColor;box-shadow:3.5px 0,7px 0}
+.chat-launch:hover i::before{background:#ffdbac}
+.chat-launch b{padding-inline-start:6px;border-inline-start:1px solid #835c3e;font-size:.78rem;font-variant-numeric:tabular-nums}
+.chat-launch b[hidden]{display:none}
+#sled-trip .chat-launch{height:46px;border:1px solid #6e624d;border-radius:5px;box-shadow:0 2px 10px #12201926}
+#sled-trip .chat-launch:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+@media(max-width:380px){
+  #sled-trip[open]{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));gap:5px}
+  .sled-card{padding:10px}
+  .sled-buttons button{padding-inline:7px}
+  #sled-trip .chat-launch{padding-inline:8px}
+}
 #stay-dialog{width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:clamp(18px,4vw,27px);overflow:auto;overscroll-behavior:contain;color:var(--pine);background:var(--paper);border:1px solid #c7b590;border-radius:6px;box-shadow:0 15px 55px #10201d55}
 #stay-dialog::backdrop{background:#10231b88}
 .stay-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
@@ -355,7 +386,7 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 #room-marker,#room-card{pointer-events:auto}
 #room-marker{
   position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;min-height:44px;max-width:100%;
-  border:1px solid #e6d6b191;border-radius:24px;padding:6px 14px 6px 9px;background:var(--hud);color:var(--ink);
+  border:1px solid #e6d6b191;border-radius:5px;padding:6px 14px 6px 9px;background:var(--hud);color:var(--ink);
   font:600 .86rem/1.2 var(--sans);white-space:nowrap;box-shadow:0 2px 8px #14241c40;
 }
 #room-marker i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#283e30;background:#efe5cb;font:italic 400 1.14rem/1 var(--serif)}
@@ -364,7 +395,7 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 #room-marker[data-anchored]::after{content:"";position:absolute;top:100%;left:50%;height:7px;border-left:2px solid #f9eccf}
 #room-card{
   position:absolute;top:0;left:0;width:min(310px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;
-  padding:19px 19px 17px;border-radius:9px;border:1px solid #bfc8b6;background:#f9f6ec;color:var(--pine);box-shadow:0 5px 22px #14261e40;
+  padding:19px 19px 17px;border-radius:5px;border:1px solid #bfc8b6;background:#f9f6ec;color:var(--pine);box-shadow:0 5px 22px #14261e40;
 }
 #room-card h2{font:400 1.9rem/1.06 var(--serif);letter-spacing:-.025em;margin:0 34px 8px 0}
 #room-card p{margin:0;font:.92rem/1.48 var(--sans)}
@@ -401,8 +432,8 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
   <nav id="views" aria-label="Tour locations and visitor tools" hidden>
     <label class="view-picker"><span>Start at</span><select id="location" aria-label="Tour starting point"></select></label>
     <button type="button" id="map-toggle" aria-haspopup="dialog" aria-controls="property-map" aria-expanded="false">Map</button>
-    <button type="button" id="party-toggle" aria-haspopup="dialog" aria-controls="party">Cabin chat</button>
     <a class="site-return" href="%%CABIN_URL%%">Back to cabin</a>
+    <button type="button" id="party-toggle" class="chat-launch" aria-label="Cabin chat" aria-haspopup="dialog" aria-controls="party" aria-expanded="false"><i aria-hidden="true"></i><span>Chat</span><b hidden aria-hidden="true"></b></button>
   </nav>
   <section id="scene-panel" aria-label="Scene settings">
     <div class="time-setting">
@@ -484,6 +515,7 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
     <div class="sled-buttons"><button id="sled-ride" type="button">Push off</button>
     <button id="sled-return" type="button">Back to walkthrough</button></div>
   </div>
+  <button type="button" class="chat-launch" aria-label="Cabin chat" aria-haspopup="dialog" aria-controls="party" aria-expanded="false"><i aria-hidden="true"></i><span>Chat</span><b hidden aria-hidden="true"></b></button>
 </dialog>
 <dialog id="tour-guide" aria-labelledby="guide-title">
   <div class="guide-heading"><h2 id="guide-title">Cabin guide</h2><button type="button" id="guide-close" aria-label="Close cabin guide">×</button></div>
@@ -574,12 +606,13 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 <dialog id="party" aria-labelledby="party-title">
 <button id="party-close" type="button" aria-label="Close cabin chat">×</button><h2 id="party-title">Cabin chat</h2>
 <p id="party-note">Everyone in the open house can see your messages.</p>
-<div id="party-details" hidden><div id="party-people" aria-label="People in the cabin"></div>
-<label for="party-link">Share this cabin</label><div class="pair"><input id="party-link" readonly><button id="party-copy" class="action">Copy link</button></div>
+<div id="party-details" hidden>
 <div id="party-log" role="log" aria-live="polite" aria-label="Cabin messages"></div>
 <form id="party-chat"><label for="party-input">Message</label><div class="pair"><input id="party-input" required maxlength="360" autocomplete="off" placeholder="Say hello"><button class="action" type="submit">Send</button></div></form>
+<section class="chat-roster" aria-labelledby="party-people-title"><h3 id="party-people-title">People here</h3><div id="party-people"></div></section>
+<details class="chat-share"><summary>Share this cabin</summary><div class="pair"><input id="party-link" aria-label="Cabin link" readonly><button id="party-copy" class="action">Copy link</button></div></details>
 <button type="button" id="party-leave">Leave chat and explore alone</button></div>
-<p id="party-status" role="status"></p><button id="party-rejoin" type="button" class="action" hidden>Join again</button></dialog><dialog id="property-map" aria-labelledby="map-title">
+<p id="party-status" role="status"></p><button id="party-rejoin" type="button" class="action" hidden>Join cabin chat</button></dialog><dialog id="property-map" aria-labelledby="map-title">
   <div class="map-heading"><div><p>Smallwood, New York</p><h2 id="map-title">Property map</h2></div><button id="map-close" aria-label="Close property map">×</button></div>
   <div class="map-layout">
     <figure class="map-figure"><div id="map-frame">

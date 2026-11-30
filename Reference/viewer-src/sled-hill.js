@@ -9,6 +9,7 @@ const hullLead=.38;
 
 export function installSledHill(renderer,stop,resume){
   const dialog=document.getElementById('sled-trip'),ride=document.getElementById('sled-ride'),status=document.getElementById('sled-status');
+  const chat=document.getElementById('party');
   const camera=new T.PerspectiveCamera(64,1,.04,1100);
   const keys=new Set();
   const motion=new SledMotion(surface),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,8 +44,9 @@ export function installSledHill(renderer,stop,resume){
     motion.reset();phase='ready';ride.hidden=false;ride.textContent='Push off';
     status.textContent='Drag to steer, or use A and D.';last=0;
   }
+  function canDraw(){return dialog.open&&!chat.open&&!document.hidden;}
   function draw(now){
-    if(!dialog.open||document.hidden)return;
+    if(!canDraw())return;
     const dt=last?(now-last)/1000:0;last=now;
     if(phase==='riding'){
       const input=Number(keys.has('right'))-Number(keys.has('left'))+steer;
@@ -86,7 +88,15 @@ export function installSledHill(renderer,stop,resume){
     }else renderer.render(scene,camera);
     frame=requestAnimationFrame(draw);
   }
-  function restart(){cancelAnimationFrame(frame);last=0;if(dialog.open&&!document.hidden)frame=requestAnimationFrame(draw);}
+  function restart(){
+    cancelAnimationFrame(frame);last=0;keys.clear();
+    if(drag&&dialog.hasPointerCapture(drag.id))dialog.releasePointerCapture(drag.id);
+    release();
+    if(canDraw())frame=requestAnimationFrame(draw);
+  }
+  // Opening chat pauses the ride wherever the sled is, including on touch.
+  const chatState=new MutationObserver(()=>{if(dialog.open)restart();});
+  chatState.observe(chat,{attributes:true,attributeFilter:['open']});
   ride.onclick=()=>{
     motion.pushOff();
     tracks.beginRun(0,hullLead,0);

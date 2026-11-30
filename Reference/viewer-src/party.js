@@ -4,7 +4,8 @@ import {validCount} from './room-stock.js';
 
 export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snapshotFuel,applyFuel,addRemoteFuel,showStock,stop,schedule}){
   const get=id=>document.getElementById(id);
-  const dialog=get('party'),button=get('party-toggle'),notice=get('party-status'),rejoin=get('party-rejoin');
+  const dialog=get('party'),notice=get('party-status'),rejoin=get('party-rejoin');
+  const launchers=Array.from(document.querySelectorAll('button.chat-launch'));
   const details=get('party-details'),share=get('party-link'),log=get('party-log'),input=get('party-input');
   const markers=new Map(),speakerLabels=new Map();
   const invite=readRoom(),publicRoom=!invite,offline=location.protocol==='file:';
@@ -23,17 +24,25 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
     }
   }
   let profile=null,room=null,own='',slot=0,pulse,lastTick=null,unread=0,ready=false,applying=false,isHost=false;
-  let pendingEntry=null,departing=false,hasEntered=false;
+  let pendingEntry=null,departing=false,hasEntered=false,reconnecting=false;
   const neighbors=()=>Array.from(markers.values(),m=>m.target).filter(Boolean);
   function meetAt(p){meet(p,{index:slot,occupied:neighbors()});}
-  function open(){
+  function open(trigger){
     if(dialog.open)return;stop();if(document.pointerLockElement)document.exitPointerLock();
-    unread=0;badge();dialog.showModal();
+    trigger?.focus({preventScroll:true});
+    unread=0;dialog.showModal();updateLaunchers();
     (ready?input:rejoin.hidden?get('party-close'):rejoin).focus({preventScroll:true});
   }
-  function badge(){
-    button.textContent=unread?'Chat ('+unread+')':'Cabin chat';
-    button.setAttribute('aria-label',unread?'Cabin chat, '+unread+' unread messages':'Cabin chat');
+  function updateLaunchers(){
+    const count=unread>99?'99+':String(unread);
+    const status=reconnecting?'reconnecting':unread?count+' unread '+(unread===1?'message':'messages'):'';
+    for(const button of launchers){
+      const badge=button.querySelector('b');
+      badge.hidden=!status;
+      badge.textContent=reconnecting?'…':unread?count:'';
+      button.setAttribute('aria-expanded',String(dialog.open));
+      button.setAttribute('aria-label',status?'Cabin chat, '+status:'Cabin chat');
+    }
   }
   function canChat(value){
     input.disabled=!value;
@@ -96,15 +105,15 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
     log.scrollTop=log.scrollHeight;
     if(history||item.fromId===own)return;
     markers.get(item.fromId)?.say(item.text);
-    if(!dialog.open){unread=Math.min(99,unread+1);badge();}
+    if(!dialog.open){unread=Math.min(100,unread+1);updateLaunchers();}
     schedule();
   }
   function end(reason){
     clearInterval(pulse);lastTick=null;
-    ready=false;own='';room=null;unread=0;
+    ready=false;own='';room=null;unread=0;reconnecting=false;
     for(const m of markers.values())removeMarker(m);
     markers.clear();speakerLabels.clear();log.replaceChildren();get('party-people').replaceChildren();
-    details.hidden=true;rejoin.hidden=offline;canChat(false);badge();solo();
+    details.hidden=true;rejoin.hidden=offline;canChat(false);updateLaunchers();solo();
     notice.textContent=reason;
     if(pendingEntry){pendingEntry.reject(new Error(reason));pendingEntry=null;}
     else if(hasEntered&&!departing&&!dialog.open)open();
@@ -123,7 +132,7 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
           onScene(s){applying=true;try{apply(s,!isHost);}finally{applying=false;}},
           onReconnecting(reason){
             ready=false;isHost=false;canChat(false);clearInterval(pulse);lastTick=null;
-            notice.textContent=reason;button.textContent='Chat reconnecting…';schedule();
+            notice.textContent=reason;reconnecting=true;updateLaunchers();schedule();
           },
           onReady(token,arrival){
             isHost=arrival.isHost;slot=arrival.index;ready=true;hasEntered=true;
@@ -131,7 +140,7 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
             if(!arrival.reconnected)joined(arrival);
             room.move(getPose());clearInterval(pulse);pulse=setInterval(()=>room?.move(getPose()),160);
             share.value=location.origin+location.pathname+(publicRoom?'':'#driveway?room='+token);
-            details.hidden=false;canChat(true);notice.textContent='';badge();schedule();
+            details.hidden=false;canChat(true);notice.textContent='';reconnecting=false;updateLaunchers();schedule();
             pendingEntry?.resolve();pendingEntry=null;
           }
         });
@@ -140,7 +149,8 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
       }catch{end('The cabin could not connect. Try again or explore on your own.');}
     });
   }
-  button.addEventListener('click',open);get('party-close').onclick=()=>dialog.close();
+  for(const button of launchers)button.addEventListener('click',()=>open(button));
+  dialog.addEventListener('close',updateLaunchers);get('party-close').onclick=()=>dialog.close();
   rejoin.onclick=()=>{connect().catch(()=>{});};
   get('party-chat').addEventListener('submit',e=>{
     e.preventDefault();if(!ready||!input.value.trim())return;room.send(input.value.trim());input.value='';
