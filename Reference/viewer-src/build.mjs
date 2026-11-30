@@ -59,10 +59,12 @@ const mapJSON=JSON.stringify({images:{
   satellite:'data:image/jpeg;base64,'+satellitePhoto.toString('base64')
 },lines}).replaceAll('<','\\u003c');
 const welcomePhoto=(await fs.readFile(path.join(base,'welcome-yard.webp'))).toString('base64');
-let brandStyles='<link rel="stylesheet" href="../brand.css?v=cabin-controls-1">';
+const brandCss=await fs.readFile(path.join(siteDir,'brand.css'),'utf8');
+const brandFile='brand-'+createHash('sha256').update(brandCss).digest('hex').slice(0,12)+'.css';
+let brandStyles='<link rel="stylesheet" href="../'+brandFile+'">';
 if(!website){
   // Keep the single-file tour usable offline.
-  let css=await fs.readFile(path.join(siteDir,'brand.css'),'utf8');
+  let css=brandCss;
   for(const match of [...css.matchAll(/url\("\.\/(fonts\/[^"]+\.woff2)"\)/g)]){
     const font=await fs.readFile(path.join(siteDir,match[1]));
     css=css.replace(match[0],'url(data:font/woff2;base64,'+font.toString('base64')+')');
@@ -79,8 +81,11 @@ template=template.replaceAll('%%CABIN_URL%%',website?'../':'https://reindeertrai
   .replace('%%CABIN_HOME%%',website?homeAnchor('Return to the cabin website'):'');
 const modelDir=website?path.dirname(requestedOut):path.dirname(outPath);
 if(website){
-  await fs.access(path.join(siteDir,'index.html'));
+  const homepage=await fs.readFile(path.join(siteDir,'index.html'),'utf8');
   await fs.cp(siteDir,modelDir,{recursive:true,filter:file=>!path.basename(file).startsWith('.')});
+  // Both entry points must load the same revision of the control styles.
+  await fs.writeFile(path.join(modelDir,brandFile),brandCss);
+  await fs.writeFile(requestedOut,homepage.replace(/href="\.\/brand\.css(?:\?[^"]*)?"/,'href="./'+brandFile+'"'));
   await fs.copyFile(path.resolve(base,'../../CNAME'),path.join(modelDir,'CNAME'));
   // The overview viewer loads only when a visitor opens the cabin cutaway.
   await build({entryPoints:[path.join(base,'cabin-cutaway.js')],bundle:true,format:'esm',minify:true,
