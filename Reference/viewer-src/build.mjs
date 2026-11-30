@@ -59,7 +59,7 @@ const mapJSON=JSON.stringify({images:{
   satellite:'data:image/jpeg;base64,'+satellitePhoto.toString('base64')
 },lines}).replaceAll('<','\\u003c');
 const welcomePhoto=(await fs.readFile(path.join(base,'welcome-yard.webp'))).toString('base64');
-let brandStyles='<link rel="stylesheet" href="../brand.css">';
+let brandStyles='<link rel="stylesheet" href="../brand.css?v=cabin-controls-1">';
 if(!website){
   // Keep the single-file tour usable offline.
   let css=await fs.readFile(path.join(siteDir,'brand.css'),'utf8');
