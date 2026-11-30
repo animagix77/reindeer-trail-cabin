@@ -198,3 +198,41 @@ assert(bound.airborne>15 && bound.lift.every(h=>h>.16),'The escape bound had no 
 console.log('Four-beat walk, planted hooves and airborne escape bound passed.');
 console.log('Forest roaming, local alarm, long-range food approach, safe routes, refunds and simultaneous throws passed.');
 console.log(bites.length+' mouth contacts, maximum distance '+Math.round(100*Math.max(...bites.map(b=>b.distance)))+' cm.');
+
+// One caution signal at a standstill. Check actual deformed foot-tip positions
+// on a slope rather than the animation inputs to also exercise the leg IK.
+function checkAlertPose(reducedMotion){
+  const rig=makeDeer(),shadow=new T.Object3D();
+  const bones=rig.object.children[0].skeleton.bones;
+  const feet=bones.filter(b=>b.name.startsWith('Pastern'));
+  const lids=bones.filter(b=>b.name.startsWith('Upper eyelid'));
+  assert.equal(lids.length,2);
+  const ground=(x,z)=>x*.014+z*.023;
+  const toe=new T.Vector3();
+  let maxLift=0,liftedFrames=0,maxBlink=0;
+  for(let f=0;f<210;f++){
+    rig.pose(f/60,0,0,0,0,.4,false,true,true,reducedMotion);
+    rig.fitHooves(ground,shadow,1/60);rig.object.updateMatrixWorld(true);
+    const lifted=feet.filter(foot=>{
+      foot.localToWorld(toe.set(0,-.115,.052));
+      const clearance=toe.y-ground(toe.x,toe.z);
+      maxLift=Math.max(maxLift,clearance);
+      return clearance>.04;
+    });
+    assert(lifted.length<=1);
+    if(lifted.length){
+      assert(lifted[0].name.endsWith('false'),'Stamp must use a front hoof');
+      assert(f<37,'A sustained alert repeated the foot stamp');
+      liftedFrames++;
+    }
+    maxBlink=Math.max(maxBlink,Math.abs(lids[0].rotation.z));
+    assert(Math.abs(lids[0].rotation.z+lids[1].rotation.z)<.001);
+  }
+  if(reducedMotion){
+    assert.equal(liftedFrames,0);assert.equal(maxBlink,0);
+  }else{
+    assert(maxLift>.11 && liftedFrames>12);assert(maxBlink>1.6);
+  }
+}
+checkAlertPose(false);checkAlertPose(true);
+console.log('Alert stamp, paired blink and reduced-motion poses passed.');

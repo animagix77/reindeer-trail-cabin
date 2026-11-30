@@ -56,6 +56,68 @@ function makeTuft(random){
   return geometry;
 }
 
+function makeFern(random){
+  const positions=[],colors=[],bends=[],indices=[];
+  const stem=new T.Color(0x89774c),shade=new T.Color(0x425d36),light=new T.Color(0x99ac60);
+  function vertex(x,y,z,color,bend){
+    positions.push(x,y,z);colors.push(color.r,color.g,color.b);bends.push(bend);
+    return bends.length-1;
+  }
+  // Separate paired leaflets make a recognizable fern silhouette from the path.
+  for(let f=0;f<6;f++){
+    const angle=f*2.39996+random()*.35,dx=Math.cos(angle),dz=Math.sin(angle);
+    const reach=.30+random()*.19,height=.25+random()*.15;
+    function point(t,side,lift,color){
+      const r=.012+reach*t*t;
+      return vertex(dx*r-dz*side,height*Math.sin(2.14*t)+lift,dz*r+dx*side,color,t*t);
+    }
+    let lastLeft=point(0,-.0035,0,stem),lastRight=point(0,.0035,0,stem);
+    for(let k=1;k<=8;k++){
+      const t=k/8,halfStem=.0035*(1-.75*t);
+      const left=point(t,-halfStem,0,stem),right=point(t,halfStem,0,stem);
+      indices.push(lastLeft,left,lastRight,lastRight,left,right);
+      lastLeft=left;lastRight=right;
+      if(k===8)continue;
+      const width=.09*Math.sin(Math.PI*t)**.7*(1-.35*t);
+      for(const side of [-1,1]){
+        const root=point(t,side*halfStem,0,shade);
+        const lower=point(t+.012,side*width*.48,-.007,shade);
+        const rib=point(t+.06,side*width*.48,.004,light);
+        const upper=point(t+.101,side*width*.40,-.002,shade);
+        const tip=point(t+.116,side*width,.005,light);
+        // Keep upper-face winding identical on both sides of the midrib.
+        if(side>0)indices.push(root,lower,rib,root,rib,upper,lower,tip,rib,rib,tip,upper);
+        else indices.push(root,rib,lower,root,upper,rib,lower,rib,tip,rib,upper,tip);
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('grassBend',new T.Float32BufferAttribute(bends,1));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makeFieldstone(){
+  const geometry=new T.IcosahedronGeometry(1,1);
+  const positions=geometry.getAttribute('position'),colors=[];
+  const shale=new T.Color(0x716d63),moss=new T.Color(0x83905c),color=new T.Color();
+  for(let i=0;i<positions.count;i++){
+    const x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i);
+    // A continuous distortion preserves shared edges on the unindexed sphere.
+    const grain=Math.sin(7*x+3*y-4*z)*Math.cos(4*z+2*x);
+    const radius=1+.12*grain;
+    positions.setXYZ(i,.28*x*radius,.15*y*radius,.20*z*radius);
+    const cover=T.MathUtils.smoothstep(y+.46*grain,.25,.92);
+    color.copy(shale).lerp(moss,cover).multiplyScalar(.87+.13*grain);
+    colors.push(color.r,color.g,color.b);
+  }
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  return geometry;
+}
+
 export function installWoodlandGrass(scene,model,space,motion){
   let seed=74913;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -90,7 +152,8 @@ export function installWoodlandGrass(scene,model,space,motion){
         if(!ground || Math.abs(ground.y-edge.y)>.16 || floors.some(f=>f.label!==ground.label) ||
            !space.settle(edge.x,edge.z,ground,floors))continue;
         const height=(.67+random()*.53)*(y<0?.67:1);
-        instances.push({x:edge.x,y:edge.y-.016,z:edge.z,angle:random()*Math.PI*2,height,tint:random()});
+        instances.push({x:edge.x,y:edge.y-.016,z:edge.z,angle:random()*Math.PI*2,height,tint:random(),
+          woodland:mesh.material.name==='Leaf litter and low cover' && patch<9});
         patchBounds[patch].expandByPoint(edge);
       }
     }
@@ -111,20 +174,46 @@ export function installWoodlandGrass(scene,model,space,motion){
         transformed.xz+=grassBend*grassWind*vec2(dot(normalize(instanceMatrix[0].xz),breeze),
                                                  dot(normalize(instanceMatrix[2].xz),breeze));`);
   };
-  const mesh=new T.InstancedMesh(makeTuft(random),material,instances.length);
-  mesh.name='Tall grass along the woodland edge';mesh.receiveShadow=true;
   const dummy=new T.Object3D(),tint=new T.Color();
-  for(const [i,plant] of instances.entries()){
-    dummy.position.set(plant.x,plant.y,plant.z);dummy.rotation.y=plant.angle;
-    dummy.scale.setScalar(plant.height);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
-    tint.setRGB(.75+.25*plant.tint,.82+.16*plant.tint,.76+.15*plant.tint);mesh.setColorAt(i,tint);
+  function putInstances(name,geometry,surface,plants){
+    const mesh=new T.InstancedMesh(geometry,surface,plants.length);
+    mesh.name=name;mesh.receiveShadow=true;
+    for(const [i,plant] of plants.entries()){
+      dummy.position.set(plant.x,plant.y,plant.z);dummy.rotation.y=plant.angle;
+      dummy.scale.setScalar(plant.height);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+      tint.setRGB(.75+.25*plant.tint,.82+.16*plant.tint,.76+.15*plant.tint);mesh.setColorAt(i,tint);
+    }
+    if(plants.length){
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius+=.12;
+      scene.add(mesh);
+    }
   }
-  mesh.computeBoundingSphere();
-  mesh.boundingSphere.radius+=.12;
-  scene.add(mesh);
+  const grasses=[],ferns=[],stones=[];
+  // Use the same verified soil anchors as the grasses. Slow spatial changes
+  // group ferns into colonies, and never carry those colonies into front turf.
+  for(const plant of instances){
+    const inColony=Math.sin(.91*plant.x+.39*plant.z)+Math.cos(.63*plant.z-.24*plant.x)>.37;
+    if(plant.woodland && inColony && plant.tint<.32)ferns.push(plant);
+    else if(plant.woodland && plant.tint>.925)stones.push(plant);
+    else grasses.push(plant);
+  }
+  putInstances('Tall grass along the woodland edge',makeTuft(random),material,grasses);
+  const fernMaterial=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  fernMaterial.name='Fern fronds under the hardwoods';
+  fernMaterial.onBeforeCompile=material.onBeforeCompile;
+  putInstances('Fern colonies along the woodland edge',makeFern(random),fernMaterial,ferns);
+  const rockMaterial=new T.MeshLambertMaterial({vertexColors:true});
+  putInstances('Mossy fieldstones embedded in woodland soil',makeFieldstone(),rockMaterial,stones);
+  const summer=new T.Color(0xffffff),autumn=new T.Color(0xd2ad7c),winter=new T.Color(0xa08770);
+  let lastSeason;
   const patches=patchBounds.filter(box=>!box.isEmpty()).map(box=>box.expandByScalar(.9).getBoundingSphere(new T.Sphere()));
   const frustum=new T.Frustum(),view=new T.Matrix4();
-  return function updateGrass(camera,seconds,outdoors){
+  return function updateGrass(camera,seconds,outdoors,season){
+    if(season && lastSeason!==season){
+      lastSeason=season;
+      fernMaterial.color.copy(summer).lerp(autumn,season.autumn).lerp(winter,season.winter);
+    }
     wind.value=motion.matches?0:1;time.value=seconds%4096;
     if(!outdoors || motion.matches)return false;
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));

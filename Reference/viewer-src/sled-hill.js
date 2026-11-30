@@ -13,6 +13,32 @@ export function installSledHill(renderer,stop,resume){
   const keys=new Set();
   const motion=new SledMotion(surface),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   let scene,sled,tracks,phase='ready',frame=0,last=0,drag=null,steer=0;
+  let native=null,lakeSession=null,keepCompatibility=false;
+  function releaseNative(){
+    lakeSession?.abort();lakeSession=null;
+    native?.dispose();native=null;
+    // The compatibility texture may have missed several native-only updates.
+    if(tracks){tracks.flush();tracks.texture.clearUpdateRanges();tracks.texture.needsUpdate=true;}
+    dialog.dataset.renderer='webgl2';
+  }
+  async function prepareNative(color){
+    if(!navigator.gpu||keepCompatibility||typeof CABIN_LAKE_MODULE==='undefined'||!CABIN_LAKE_MODULE)return;
+    const session=new AbortController();lakeSession=session;
+    try{
+      const lakeModule=CABIN_LAKE_MODULE;
+      const {createLakeRenderer}=await import(lakeModule);
+      if(session.signal.aborted)return;
+      const enhanced=await createLakeRenderer({tracks,color,signal:session.signal,onLost(){
+        if(lakeSession===session){keepCompatibility=true;releaseNative();}
+      }});
+      if(!enhanced){if(!session.signal.aborted)keepCompatibility=true;return;}
+      if(session.signal.aborted){enhanced.dispose();return;}
+      native=enhanced;
+    }catch(error){
+      if(!session.signal.aborted){console.warn('Lake using the compatibility renderer.',error);keepCompatibility=true;releaseNative();}
+    }
+  }
+  window.addEventListener('pagehide',releaseNative);
   function reset(){
     motion.reset();phase='ready';ride.hidden=false;ride.textContent='Push off';
     status.textContent='Drag to steer, or use A and D.';last=0;
@@ -45,7 +71,19 @@ export function installSledHill(renderer,stop,resume){
     sled.position.set(hullX,surface(hullX,hullD)+.065,-hullD);
     const hullSlope=surface(hullX+noseX*.5,hullD+noseD*.5)-surface(hullX-noseX*.5,hullD-noseD*.5);
     sled.rotation.set(Math.atan(hullSlope),-heading,bank,'YXZ');
-    renderer.render(scene,camera);
+    if(native){
+      try{
+        const view=renderer.domElement;
+        native.draw(camera,sled,now,reducedMotion.matches,view.clientWidth,view.clientHeight,
+          Math.min(renderer.getPixelRatio(),1.5),renderer.toneMappingExposure);
+        if(!native.canvas.isConnected){
+          dialog.prepend(native.canvas);dialog.dataset.renderer='webgpu';
+        }
+      }catch(error){
+        console.warn('Restoring the lake compatibility renderer.',error);
+        keepCompatibility=true;releaseNative();renderer.render(scene,camera);
+      }
+    }else renderer.render(scene,camera);
     frame=requestAnimationFrame(draw);
   }
   function restart(){cancelAnimationFrame(frame);last=0;if(dialog.open&&!document.hidden)frame=requestAnimationFrame(draw);}
@@ -56,7 +94,7 @@ export function installSledHill(renderer,stop,resume){
   };
   document.getElementById('sled-return').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{
-    cancelAnimationFrame(frame);keys.clear();drag=null;steer=0;
+    cancelAnimationFrame(frame);releaseNative();keys.clear();drag=null;steer=0;
     document.documentElement.classList.remove('sledding');renderer.shadowMap.needsUpdate=true;resume();
   });
   function direction(code){return ['KeyA','ArrowLeft'].includes(code)?'left':['KeyD','ArrowRight'].includes(code)?'right':null;}
@@ -83,6 +121,7 @@ export function installSledHill(renderer,stop,resume){
     }
     renderer.shadowMap.needsUpdate=true;
     sled.children[0].material.color.setHex(color);
-    reset();dialog.showModal();document.documentElement.classList.add('sledding');ride.focus();restart();
+    reset();dialog.dataset.renderer='webgl2';dialog.showModal();document.documentElement.classList.add('sledding');ride.focus();restart();
+    prepareNative(color);
   }};
 }

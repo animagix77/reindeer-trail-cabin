@@ -265,6 +265,14 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 #tour-guide .guide-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #tour-guide h2{margin:0;font:400 2rem/1.05 var(--serif);letter-spacing:-.045em}
 #tour-guide h3{margin:14px 0 3px;font-size:.86rem}
+#fireside-trail{margin-block:1rem;padding:.75rem .95rem .85rem;background:#eeecde;border:1px solid #c7c9b6;border-radius:5px}
+#tour-guide #fireside-heading{margin:0;font:400 1.5rem/1.15 var(--serif)}
+#tour-guide #trail-steps{margin:.5rem 0;padding-left:1.35rem;font-size:.85rem}
+#trail-steps li[data-done]{color:#52634e}
+#trail-steps li[data-done]::after{content:" ✓"}
+#trail-steps li[aria-current="step"]{font-weight:700}
+#tour-guide #trail-action{padding-inline:.85rem;background:#294332;color:#fff}
+#tour-guide #trail-leave{background:transparent;text-decoration:underline;text-underline-offset:.15rem}
 #tour-guide p{margin:5px 0 10px;font-size:.85rem;line-height:1.45}
 #tour-guide :is(button,a,input):focus-visible{outline:2px solid #496b43;outline-offset:1px}
 #tour-guide button{min-height:40px;color:#284332;font-size:.83rem;border-radius:8px;padding:7px 10px}
@@ -479,9 +487,20 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 </dialog>
 <dialog id="tour-guide" aria-labelledby="guide-title">
   <div class="guide-heading"><h2 id="guide-title">Cabin guide</h2><button type="button" id="guide-close" aria-label="Close cabin guide">×</button></div>
+  <section id="fireside-trail" aria-labelledby="fireside-heading">
+    <h3 id="fireside-heading">Fireside trail</h3>
+    <p id="trail-note"></p>
+    <ol id="trail-steps" hidden>
+      <li>Split wood at the stump</li>
+      <li>Add wood to the fire ring</li>
+      <li>Take a seat by the fire</li>
+    </ol>
+    <div class="guide-row"><button type="button" id="trail-action">Start trail</button><button type="button" id="trail-leave" hidden>Leave trail</button></div>
+  </section>
   <h3>Getting around</h3>
   <p>Inside, select a room’s info marker to see its furnishings and amenities. You can also press I for room details. The card closes when you leave the room.</p>
   <p>Find the shovel and sleds by the garage doors. When snow settles, pick up the shovel and aim at nearby snow to clear it. Choose a sled to visit the virtual hill at Lake Superior in Bethel.</p>
+  <div class="guide-row"><button type="button" id="guide-sled">Go sledding at Lake Superior</button></div>
   <p class="guide-keys">W and S walk forward and back. A and D sidestep. Drag to look around, or turn with the left and right arrows. Page Up and Page Down look up and down. Click nearby wood to pick it up, then click where you want to throw it. You can also aim and press E to use an object or T to throw.</p>
   <p class="guide-touch">Move with the left pad and drag the scene to look around. Tap nearby wood to pick it up, then tap in the direction you want to throw it.</p>
   <p>To find the basement, follow the driveway past the garage to the paved area beside the back deck. Face the basement door and walk straight down two steps to enter.</p>

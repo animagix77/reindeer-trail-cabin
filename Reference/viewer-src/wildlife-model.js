@@ -105,6 +105,25 @@ function swept(points,steps=18) {
   }
   return {geo,rings};
 }
+// Build the two small facial surfaces in bind space so they join the same
+// skinned draw as the pelt. Reverse winding when reflecting the left side.
+function facialSurface(rows,columns,side,sample){
+  const positions=[],uvs=[],indices=[];
+  for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
+    const u=i/columns,t=j/rows;
+    positions.push(...sample(u,t));
+    uvs.push(u,t);
+    if(i===columns || j===rows)continue;
+    const a=j*(columns+1)+i,b=a+columns+1;
+    if(side===1)indices.push(a,b,b+1,a,b+1,a+1);
+    else indices.push(a,b+1,b,a,a+1,b+1);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return geo;
+}
 function smoothRings(rows,sub=3){
   const centers=new T.CatmullRomCurve3(rows.map(p=>v(...p)),false,'centripetal');
   const widths=new T.CatmullRomCurve3(rows.map((p,i)=>v(p[3],p[4],i)),false,'catmullrom',.45);
@@ -152,7 +171,10 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
   oval(head,[0,1.217,.918],[.052,.038,.034],nose);
   const jaw=bone('Lower jaw',head,0,1.247,.772);
   oval(jaw,[0,1.187,.871],[.047,.023,.069],cream,[-.20,0,0]);
-  const ears=[];
+  const ears=[],lids=[];
+  const lidRim=deep.clone().lerp(edge,.70);
+  const earBowl=deep.clone().lerp(color(0xac8777),.68);
+  const earLining=buff.clone().lerp(cream,.65);
   for(const side of [-1,1]){
     oval(head,[.041*side,1.224,.935],[.012,.007,.004],dark,[0,side*.37,-side*.17]);
     oval(head,[.089*side,1.34,.753],[.009,.024,.054],buff.clone().lerp(cream,.58),[.34,0,0]);
@@ -160,14 +182,38 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
     oval(head,[.108*side,1.353,.742],[.010,.018,.027],iris,[.20,0,0]);
     oval(head,[.115*side,1.354,.745],[.006,.006,.021],dark,[.1,0,0]);
     oval(head,[.120*side,1.36,.754],[.002,.004,.004],cream);
-    // The pinna has a tapered rim around a recessed, lighter auditory cup.
-    const base=v(side*.057,1.398,.627),ear=bone('Ear '+side,head,...base.toArray());ears.push(bones[ear]);
-    const pinna=[[0,0,0,.019,.014],[.038,.047,-.017,.044,.017],[.072,.089,-.025,.046,.015],[.104,.134,-.031,.030,.011],[.126,.174,-.027,.002,.003]];
-    function leaf(inner){
-      const rows=pinna.map(([x,y,z,w,h],i)=>[base.x+x*side,base.y+y,base.z+z+(inner?.013:0),
-        inner?w*.70:w,inner?.006:h]);
-      shape(rows,ear,inner?color(0xc3a998):deep,null,14);
-    }leaf(false);leaf(true);
+    // A shallow spherical cap rolls over the eye. Its axis passes through
+    // the two corners of the eyelid, keeping them planted when it blinks.
+    const eyeX=side*.099,eyeY=1.352,eyeZ=.742;
+    const lid=bone('Upper eyelid '+side,head,eyeX,eyeY,eyeZ);
+    lids.push(bones[lid]);
+    const lidMesh=facialSurface(14,9,-side,(u,t)=>{
+      const along=(t-.5)*Math.PI*.99,arc=mix(.71,2.78,u);
+      const radius=.027*Math.cos(along);
+      return [eyeX+side*radius*Math.cos(arc),eyeY+radius*Math.sin(arc),eyeZ+.033*Math.sin(along)];
+    });
+    add(lidMesh,lid,deep,(q,i)=>i%10===0?lidRim:deep);
+
+    // The forward-facing pinna is a hollow spoon: a dark canal, a pale
+    // rolled rim and a convex furred back all turn together toward sound.
+    const base=v(side*.057,1.398,.627),ear=bone('Ear '+side,head,...base.toArray());
+    ears.push(bones[ear]);
+    const sections=18;
+    const shell=facialSurface(16,sections,side,(u,t)=>{
+      const fold=Math.sin(Math.PI*t)**.78;
+      const a=tau*u,x=Math.cos(a),face=Math.sin(a);
+      const lateral=(.002+.048*fold)*x;
+      const depth=-.026*Math.sin(Math.PI*t*.87)
+        +fold*(face>=0 ? .019*face-.038*face**4 : .042*face);
+      return [base.x+side*(.137*t+.82*lateral),base.y+.187*t-.57*lateral,base.z+depth];
+    });
+    add(shell,ear,deep,(q,i)=>{
+      const u=(i%(sections+1))/sections,t=Math.floor(i/(sections+1))/16;
+      const face=Math.sin(tau*u);
+      if(face<=0)return deep;
+      const lining=earLining.clone().lerp(earBowl,T.MathUtils.smoothstep(face,.46,.97));
+      return lining.lerp(deep,.40*(1-t)+.48*T.MathUtils.smoothstep(t,.78,.99));
+    });
     if(buck){
       const horn=color(0x947553),ivory=color(0xcaba96);
       const antler=(rows)=>shape(rows.map(([x,y,z,r])=>[side*x,y,z,r,r*.89]),head,horn,
@@ -212,6 +258,8 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
   const muzzle= new T.Object3D();muzzle.name='Muzzle';muzzle.position.copy(v(0,1.217,.943).sub(joints[head]));bones[head].add(muzzle);
   const localTarget=v(0,0,0),inverse=new T.Quaternion();
   let walk=0,flag=0,earsUp=0,lastPose=null,bodyPitch=0,bodyRoll=0,slopePitch=0,slopeRoll=0;
+  let stampStart=-Infinity,stamped=false;
+  const stampSide=phase%4===0?1:-1;
   // Place each sole on the sampled terrain throughout stance. The upper leg
   // and knee solve for the hock while the hoof rolls off at the end of contact.
   function fitHooves(ground,shadow,dt){
@@ -250,7 +298,7 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
       leg.foot.rotation.x=toe-cannon;
     }
   }
-  return {object,muzzle,fitHooves,pose(time,stride,speed,lower,chew,look=0,alarmed=false,listening=false) {
+  return {object,muzzle,fitHooves,pose(time,stride,speed,lower,chew,look=0,alarmed=false,listening=false,cautious=false,reduceMotion=false) {
     const dt=lastPose===null?0:Math.min(.14,Math.max(0,time-lastPose));
     lastPose=time;
     flag=T.MathUtils.damp(flag,alarmed?1:0,alarmed?11:2.2,dt);
@@ -264,6 +312,20 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
     mesh.position.y=.0028*breath+walk*mix(-.033+.011*Math.sin(2*cyc),-.067+.132*lift*lift,bound);
     bodyPitch=bound*(.102*Math.cos(cyc)-.025);
     bodyRoll=.014*walk*Math.sin(cyc)*(1-bound);
+    // A wary whitetail lifts a front foot, hangs for a beat and puts it
+    // down sharply. Once per alert; the other three soles remain planted.
+    if(!cautious)stamped=false;
+    if(cautious && !stamped && !reduceMotion && speed<.12 && time-stampStart>4){
+      stampStart=time;stamped=true;
+    }
+    const age=time-stampStart;
+    const stamp=reduceMotion || alarmed ? 0 : (1-walk)*(1-lower)
+      *T.MathUtils.smoothstep(age,0,.28)*(1-T.MathUtils.smoothstep(age,.48,.58));
+    bodyRoll+=stampSide*.034*stamp;
+    const blinkTime=(time+phase*1.61)%(4.8+phase*.23);
+    const blink=reduceMotion ? 0 : T.MathUtils.smoothstep(blinkTime,1.04,1.11)
+      *(1-T.MathUtils.smoothstep(blinkTime,1.14,1.26));
+    for(let i=0;i<2;i++)lids[i].rotation.z=(i===0?1:-1)*1.64*blink;
     const listen=1-lower;
     bones[neck].rotation.x=mix(.025+.025*Math.sin(time*.97+phase)+.026*Math.sin(cyc)*walk-.16*earsUp+.115*bound*Math.cos(cyc),2.29,lower);
     bones[neck].rotation.y=look*listen*.60+.035*Math.sin(time*.63+phase)*listen;
@@ -272,6 +334,7 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
     bones[jaw].rotation.x=chewing*.15*(.5+.5*Math.sin(time*7.4+phase));
     bones[jaw].rotation.z=chewing*.047*Math.cos(time*7.4+phase);
     bones[head].rotation.y=look*listen*.30;
+    bones[head].rotation.z=reduceMotion?0:look*listen*earsUp*.13;
     ears.forEach((ear,i)=>{
       const side=i?1:-1,beat=time*(i?1.31:1.07)+phase+i*2.2;
       const swivel=Math.max(0,Math.sin(beat))**7;
@@ -287,6 +350,10 @@ export function makeDeer({buck=false,young=false,phase=0}={}){
       l.lift=walk*Math.max(0,mix(l.walk[1],l.bound[1],bound));
       l.toePitch=walk*mix(l.walk[2],l.bound[2],bound);
       l.cannonPitch=walk*mix(l.walk[3],l.bound[3],bound);
+      if(!l.hind && l.side===stampSide){
+        l.lift+=.12*stamp;l.reach+=.045*stamp;
+        l.toePitch+=.31*stamp;l.cannonPitch+=.16*stamp;
+      }
     }
   }};
 }

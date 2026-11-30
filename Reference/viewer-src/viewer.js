@@ -2,6 +2,7 @@ import {tourAreas,areaFor} from './tour-areas.js';
 import {installEggSwings} from './egg-swings.js';
 import {installCabinSurfaces} from './cabin-surfaces.js';
 import {installWoodlandGrass} from './woodland-grass.js';
+import {installWoodlandAir} from './woodland-air.js';
 import {installFallingLeaves} from './falling-leaves.js';
 import {watchSmallwoodSeason} from './smallwood-season.js';
 import {cabinFilm} from './cabin-film.js';
@@ -79,7 +80,7 @@ const flashlightButton=element('flashlight');
 let flashlight,hallReflections,flashlightOn=false;
 let television,lighting,fires,firewood,woodSplit,ringCenter,grill,wildlife,entryDoors,treeLights,film,surfaces;
 let winterGear,sledHill,roomHotspots;
-let renderer,worldActions,updateGrass,updateFallingLeaves;
+let renderer,worldActions,updateGrass,updateFallingLeaves,woodlandAir;
 let season,sceneWeather;
 let activeView='outside';
 // Positions use glTF Y-up: Blender [x,y,z] maps to [x,z,-y].
@@ -499,6 +500,7 @@ const loading=installLoadingScreen(welcome.setLoadState);
 const tourInterface=installTourInterface({
   stopMovement:stopWalking,
   resume(){if(sceneCanRender)schedule();},
+  visitSledHill:()=>sledHill?.visit(0x205ba4),
   isOutside:()=>outdoorsFloor(body?.label)
 });
 function render(firstFrame=false){
@@ -516,7 +518,8 @@ function render(firstFrame=false){
   const animateLeaves=updateFallingLeaves?.(camera,seconds,outside,season.leafFall,sceneWeather);
   const animateSwings=updateEggSwings?.(camera,seconds,walking());
   const animateShovel=winterGear?.update(seconds,outside);
-  const animateGrass=updateGrass?.(camera,seconds,outside);
+  const animateGrass=updateGrass?.(camera,seconds,outside,season);
+  const animateAir=woodlandAir?.update(camera,seconds,outside && walking(),lighting,season,sceneWeather);
   const animateTree=treeLights?.update(camera,activeView,seconds,canvas.height);
   const animateGuests=party.update(seconds);
   const animateDoors=entryDoors?.update(camera,walking(),seconds);
@@ -528,7 +531,7 @@ function render(firstFrame=false){
   const cinematic=film && walking();
   const adapting=cinematic?film.render(world,camera,lighting,outside,seconds):false;
   if(!cinematic)renderer.render(world,camera);
-  if(!document.hidden && (adapting || animateTV || animateShovel || animateSwings || animateSplitting || animateWood || animateFoliage || animateLeaves || animateGrass || animateTree || animateGuests || animateDoors || animateFire || animateGrill || animateDeer || lighting?.animated))schedule();
+  if(!document.hidden && (adapting || animateTV || animateShovel || animateSwings || animateSplitting || animateWood || animateFoliage || animateLeaves || animateGrass || animateAir || animateTree || animateGuests || animateDoors || animateFire || animateGrill || animateDeer || lighting?.animated))schedule();
 }
 function updateState(button,enabled) {button.setAttribute('aria-pressed',String(enabled));}
 element('reset').addEventListener('click',reset);
@@ -633,13 +636,20 @@ async function show() {
   const colliders=createThrowColliders(walkSpace,gltf.scene);
   wildlife=installWildlife(world,walkSpace,camera,{onChange:activities.setDeer,colliders});
   fires=installTourFires(world,gltf.scene);
-  firewood=installFirewood(world,gltf.scene,walkSpace,camera,fires,undefined,kind=>party.fuel(kind),colliders);
+  firewood=installFirewood(world,gltf.scene,walkSpace,camera,fires,undefined,kind=>{
+    party.fuel(kind);
+    tourInterface.trail.record('fuel');
+  },colliders);
   firewood.setRestocked(party.stockTotal);
   woodSplit=installWoodSplitting(world,gltf.scene,walkSpace,{
     camera,schedule,takeSplitLog:firewood.takeSplitLog,
     onStockWood:count=>party.restock(count),stockTotal:()=>party.stockTotal,
     handsBusy(){const wood=firewood.snapshot();return wood.held || wood.inFlight || activities.offeringFood || winterGear?.equipped;},
-    onSwing:duration=>woodland.swing(duration),onStrike:woodland.strike,
+    onSwing:duration=>woodland.swing(duration),
+    onStrike(strength,outcome,area){
+      woodland.strike(strength,outcome,area);
+      if(outcome==='split')tourInterface.trail.record('split');
+    },
     onContact:speed=>woodland.woodImpact(speed)
   });
   walkSpace.dynamicBlocker=woodSplit.blocksStep;
@@ -656,7 +666,10 @@ async function show() {
     getBody:()=>body,neighbors:party.neighbors,seatOccupied:party.seatOccupied,schedule,
     seat(next,heading){
       stopWalking();body=next;camera.position.set(body.x,body.y+body.eye,body.z);
-      if(heading!=null){yaw=heading;pitch=-.1;}
+      if(heading!=null){
+        yaw=heading;pitch=-.1;
+        tourInterface.trail.record('sit');
+      }
       updateLookControls();look();
     }
   });
@@ -685,6 +698,10 @@ async function show() {
   if(ring)ringCenter=new THREE.Box3().setFromObject(ring).getCenter(new THREE.Vector3());
   treeLights=installTreeLights(world,gltf.scene,reducedMotion);
   updateGrass=installWoodlandGrass(world,gltf.scene,walkSpace,reducedMotion);
+  woodlandAir=installWoodlandAir(world,walkSpace,reducedMotion,schedule);
+  window.addEventListener('pagehide',event=>{
+    if(!event.persisted)woodlandAir.dispose();
+  });
   updateFallingLeaves=installFallingLeaves(world,gltf.scene,walkSpace,reducedMotion,schedule);
   surfaces=installCabinSurfaces(gltf.scene,renderer);
   await loading.preparing(3,'Lighting and drawing your first view');

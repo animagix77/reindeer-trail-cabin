@@ -179,6 +179,7 @@ function contactShadow(){
 }
 
 export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=createThrowColliders(space,scene)}={}){
+  const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const range=deerRange(space),food=makeFoodTemplates(),inventory={...stock},items=[],herd=[];
   const set=new T.Group();set.name='Backyard wildlife';scene.add(set);
   const hand=makeOfferingHand(),palm=new T.Group();palm.name='Offering';palm.add(hand);scene.add(palm);palm.visible=false;
@@ -498,7 +499,7 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
           returnHeld();notify('Food put away. Face open ground so a deer can reach your hand.');
         }
       }
-      let lower=0,turn=0,arrived=false,alert=false;
+      let lower=0,turn=0,arrived=false,alert=false,cautious=false;
       if(d.fleeUntil>time){
         advance(d,d.goal,d.goal.p,dt,false,true);
       }else if(feed && time<d.noticeUntil){
@@ -515,7 +516,7 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
       }else if(d.chew>.6){
         d.speed=damp(d.speed,0,9,dt);
       }else if(near && (d.waryUntil>time || (horizontal(d.p,visitor)<6+2*d.shy && (visitorSpeed>.15 || (holding && d.shy>.8))))){
-        alert=true;
+        alert=true;cautious=true;
         d.speed=damp(d.speed,0,9,dt);
         turn=clamp(wrap(Math.atan2(visitor.x-d.p.x,visitor.z-d.p.z)-d.yaw),-.7,.7);
       }else{
@@ -528,7 +529,7 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
       const detailed=horizontal(d.p,visitor)<17 || arrived;
       if(arrived || (set.visible && (detailed || time-d.lastPose>=.12))){
         const poseDt=d.lastPose<0?dt:Math.min(.2,time-d.lastPose);d.lastPose=time;
-        d.pose(time,d.stride,d.speed,d.lower,d.chew>0||d.eat>.2?1:0,turn,d.fleeUntil>time,alert);
+        d.pose(time,d.stride,d.speed,d.lower,d.chew>0||d.eat>.2?1:0,turn,d.fleeUntil>time,alert,cautious,motion?.matches);
         d.shadow.position.copy(d.p);d.shadow.position.y+=.017;d.fitHooves(range.ground,d.shadow,poseDt);
       }
       if(arrived){

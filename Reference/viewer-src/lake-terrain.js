@@ -19,7 +19,7 @@ export function surface(x,d){
   if(u+v<=1)return (1-u-v)*height(i,j)+u*height(i+1,j)+v*height(i,j+1);
   return (u+v-1)*height(i+1,j+1)+(1-v)*height(i+1,j)+(1-u)*height(i,j+1);
 }
-function drawTerrain(scene,tracks){
+function drawTerrain(scene,snow){
   const positions=[],colors=[],indices=[];
   ds.forEach((d,j)=>xs.forEach((x,i)=>{
     const y=height(i,j),lake=1-T.MathUtils.smoothstep(y,.015,.16);
@@ -33,6 +33,9 @@ function drawTerrain(scene,tracks){
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
+  const mesh=new T.Mesh(geometry,snow);mesh.receiveShadow=true;scene.add(mesh);
+}
+function snowMaterial(tracks){
   const snow=new T.MeshStandardMaterial({vertexColors:true,roughness:.98});
   snow.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 hillPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhillPoint=position;');
@@ -56,7 +59,7 @@ function drawTerrain(scene,tracks){
       diffuseColor.rgb+=vec3(.11,.12,.14)*mark.g*(1.-mark.b);
     `);
   };
-  const mesh=new T.Mesh(geometry,snow);mesh.receiveShadow=true;scene.add(mesh);
+  return snow;
 }
 function winterSky(scene){
   const sky=new T.Mesh(new T.SphereGeometry(830,32,18),new T.ShaderMaterial({
@@ -143,11 +146,11 @@ function beachBuilding(scene){
     }
   }
 }
-export function makeHill(tracks){
+export function makeHill(tracks,{sky=winterSky,snow=snowMaterial,water=addLakeWater}={}){
   const scene=new T.Scene();scene.background=new T.Color(0xc6ccd1);scene.fog=new T.FogExp2(0xb9c2c7,.0019);
   scene.onBeforeRender=tracks.flush;
-  winterSky(scene);drawTerrain(scene,tracks);woodland(scene);beachBuilding(scene);
-  addLakeWater(scene,xs,ds);
+  sky(scene);drawTerrain(scene,snow(tracks));woodland(scene);beachBuilding(scene);
+  water(scene,xs,ds);
   scene.add(new T.HemisphereLight(0xe4edff,0xa9b3c2,1.7));
   const sun=new T.DirectionalLight(0xffe4b9,1.6);sun.position.set(-56,30,-92);sun.target.position.set(0,0,-27);
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);

@@ -1,5 +1,7 @@
+import {installFiresideTrail} from './fireside-trail.js';
+
 // Walking help is always available from Guide, even after the first walk.
-export function installTourInterface({stopMovement,resume,isOutside}){
+export function installTourInterface({stopMovement,resume,isOutside,visitSledHill}){
   const get=id=>document.getElementById(id);
   const guide=get('tour-guide'),stay=get('stay-dialog'),canvas=get('view'),cue=get('sky-cue');
   const scenePanel=get('scene-panel');
@@ -19,6 +21,16 @@ export function installTourInterface({stopMovement,resume,isOutside}){
     clearTimeout(cueTimer);
     cue.textContent='';
   }
+  function announce(message){
+    clearCue();
+    cue.textContent=message;
+    cueTimer=setTimeout(clearCue,10000);
+  }
+  const trail=installFiresideTrail(announce);
+  get('guide-sled').addEventListener('click',()=>{
+    guide.close();
+    visitSledHill();
+  });
   for(const [dialog,open,close] of [[guide,get('guide-open'),get('guide-close')],[stay,get('stay-open'),get('stay-close')]]){
     open.addEventListener('click',()=>{
       if(dialog.open)return;
@@ -43,14 +55,13 @@ export function installTourInterface({stopMovement,resume,isOutside}){
     clearCue();
   });
   get('scene-stars').addEventListener('click',()=>{
-    clearCue();
-    cue.textContent=isOutside()?'Look up through the trees to see the stars.':'Step outside and look up to see the stars.';
-    cueTimer=setTimeout(clearCue,7500);
+    announce(isOutside()?'Look up through the trees to see the stars.':'Step outside and look up to see the stars.');
     canvas.focus({preventScroll:true});
   });
   get('scene-hour').addEventListener('input',clearCue);
   get('scene-weather').addEventListener('change',clearCue);
   return {
+    trail,
     get open(){return guide.open||stay.open;},
     walked(metres){
       if(hasWalked)return;

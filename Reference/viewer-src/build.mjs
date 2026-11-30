@@ -17,7 +17,22 @@ const glb=await fs.readFile(glbPath);
 if(glb.length<20 || glb.readUInt32LE(0)!==0x46546c67 || glb.readUInt32LE(4)!==2 || glb.readUInt32LE(8)!==glb.length) throw Error('Expected a complete GLB v2 file');
 const manifest=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)).toString());
 if([...(manifest.images||[]),...(manifest.buffers||[])].some(item=>item.uri && !item.uri.startsWith('data:'))) throw Error('The GLB has external dependencies. Please export a self-contained GLB.');
-const js=(await build({entryPoints:[path.join(base,'viewer.js')],bundle:true,format:'iife',minify:true,legalComments:'inline',write:false,target:'es2022'})).outputFiles[0].text;
+// The main cabin and offline file keep the legacy renderer. Fetch the native
+// lake renderer only when a visitor opens the sled run on a capable browser.
+let lakeModule=null;
+if(web){
+  const gpuBuild=await build({
+    entryPoints:[path.join(base,'lake-gpu.js')],bundle:true,format:'esm',minify:true,
+    legalComments:'inline',write:false,target:'es2022'
+  });
+  const code=gpuBuild.outputFiles[0].contents;
+  const hash=createHash('sha256').update(code).digest('hex').slice(0,12);
+  lakeModule='./lake-gpu-'+hash+'.js';
+  await fs.mkdir(path.dirname(outPath),{recursive:true});
+  await fs.writeFile(path.join(path.dirname(outPath),lakeModule),code);
+}
+const js=(await build({entryPoints:[path.join(base,'viewer.js')],bundle:true,format:'iife',minify:true,
+  define:{CABIN_LAKE_MODULE:JSON.stringify(lakeModule)},legalComments:'inline',write:false,target:'es2022'})).outputFiles[0].text;
 const licenseFiles=['three/LICENSE','cannon-es/LICENSE','peerjs/LICENSE','peerjs-js-binarypack/LICENSE','eventemitter3/LICENSE','sdp/LICENSE','webrtc-adapter/LICENSE.md','@msgpack/msgpack/LICENSE'];
 const licenses=await Promise.all(licenseFiles.map(async file=>file.split('/LICENSE')[0]+'\n'+await fs.readFile(path.join(base,'node_modules',file),'utf8')));
 const siteDir=path.resolve(base,'../../Website');
