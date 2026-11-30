@@ -9,7 +9,6 @@
   column-gap: 2rem;
   padding-block: clamp(2.6rem, 4.2vw, 4.8rem);
 }
-.reviews-summary .eyebrow { letter-spacing: .17em; }
 .reviews-score {
   margin: .35rem 0 .8rem;
   font: 400 clamp(4.6rem, 6.5vw, 7rem)/.98 var(--serif);
@@ -21,16 +20,14 @@
 .reviews-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .reviews-heading-row h3 { font-size: clamp(2.1rem, 2.8vw, 3.15rem); }
 .reviews-credit { margin-top: .45rem; color: var(--dim); font-size: .88rem; }
-.reviews-controls { display: flex; align-items: center; gap: .35rem; }
+.reviews-controls { flex: none; }
 .reviews-controls[hidden] { display: none; }
 .reviews-controls button {
   display: grid;
   place-items: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--cabin-target);
+  min-height: var(--cabin-target);
   padding: 0;
-  border: 1px solid #899587;
-  border-radius: 50%;
   background: transparent;
 }
 .reviews-controls button:disabled { opacity: .32; cursor: default; }
@@ -67,7 +64,7 @@
   .reviews-inner { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
   .review-lane li { flex-basis: min(82%, 20rem); }
   .reviews-summary { display: grid; grid-template-columns: auto 1fr; align-items: end; justify-items: start; gap: 0 1.2rem; }
-  .reviews-summary .eyebrow { grid-column: 1/-1; margin-bottom: .4rem; }
+  .reviews-summary .cabin-eyebrow { grid-column: 1/-1; margin-bottom: .4rem; }
   .reviews-score { grid-row: span 2; margin: 0; }
   .reviews-date { align-self: start; margin-top: .18rem; }
 }

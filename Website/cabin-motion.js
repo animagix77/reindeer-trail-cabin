@@ -193,12 +193,12 @@
 
   watchAll('.hero-media, .tour-panel > img', backdrop);
   watchAll('.masthead .wordmark, .wide-nav a, .nav-stay, .mobile-nav summary, .mobile-nav a', ink);
-  watchAll('.hero-location, .intro-aside > .eyebrow, .section-top .eyebrow, #reviews-heading, .tour-inner > .eyebrow', ink);
+  watchAll('.hero-location, .intro-aside > .cabin-eyebrow, .section-top .cabin-eyebrow, #reviews-heading, .tour-inner > .cabin-eyebrow', ink);
   watchAll('.heading-line:first-child, .section-top h2, .reviews-score, #review-stays-title, .contact-intro h2', title, 40);
   watchAll('.heading-line:last-child', title, 280);
-  watchAll('.aside-byline, .intro-main > p, .cabin-details p, .reviews-credit, .tour-inner > p:not(.eyebrow), .stay-options p, .contact-intro p', copy, 85);
+  watchAll('.aside-byline, .intro-main > p, .cabin-details p, .reviews-credit, .tour-inner > p:not(.cabin-eyebrow), .stay-options p, .contact-intro p', copy, 85);
   watchAll('.cabin-details h3, .stay-options h3', copy);
-  watchAll('.hero-cta, .blueprint-link, .expand-slides, .reviews-source, .reviews-date, .tour-inner .pill, .stay-options .pill', ink, 115);
+  watchAll('.hero-cta, .blueprint-link, .expand-slides, .reviews-source, .reviews-date, .tour-inner .cabin-action, .stay-options .cabin-action', ink, 115);
   document.querySelectorAll('.facts li').forEach((item, index) => watch(item, copy, Math.min(index, 3) * 45));
   // The viewport observer also respects the review lane's horizontal clip.
   watchAll('.review-lane time', ink);
