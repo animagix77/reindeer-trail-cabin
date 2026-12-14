@@ -3,6 +3,7 @@ import {outdoorsFloor} from './woodland-sound.js';
 
 const vec=()=>new T.Vector3();
 const woodNames={twigs:'twigs',sticks:'stick',logs:'split log'};
+const doorReach=2.78;
 
 // Read fixture positions before static batching. The same chair and ring volumes
 // that keep a walker out of furniture define where they can sit and tend the fire.
@@ -46,9 +47,10 @@ function fixtures(model,wood){
   return {targets,occluders};
 }
 
-export function installWorldActions({model,canvas,camera,firewood,woodSplit,television,winterGear,activities,sceneControls,
+export function installWorldActions({model,canvas,camera,firewood,woodSplit,television,winterGear,barnDoors,activities,sceneControls,
   space,getBody,neighbors,seatOccupied,seat,schedule}){
   const button=document.getElementById('world-action'),label=document.getElementById('world-action-label');
+  const doors=barnDoors?.doors??[];
   const {targets,occluders}=fixtures(model,firewood);
   const cast=new T.Raycaster(),ndc=new T.Vector2(),hit=vec(),broadHit=vec(),obstructions=[];
   let seated=null,standing=null,hover=null,press=null,displayed=null,caption='';
@@ -77,7 +79,14 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     }
   }
   function blocked(t,distance,ray=cast){
-    ray.far=distance-.025;
+    ray.far=distance-(t.door ? .001 : .025);
+    for(const door of doors){
+      if(door===t.door || !door.object.visible)continue;
+      if(!ray.ray.intersectBox(door.hitBounds,broadHit))continue;
+      obstructions.length=0;
+      ray.intersectObject(door.object,true,obstructions);
+      if(obstructions.length)return true;
+    }
     for(const block of occluders){
       if(t.ignore?.includes(block.owner) || !ray.ray.intersectBox(block.bounds,broadHit))continue;
       // Rotated walls have large world-aligned bounds. Test their actual faces
@@ -89,12 +98,12 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     return false;
   }
   const sight=new T.Raycaster();
-  function visibleFromCamera(point){
+  function visibleFromCamera(point,target={}){
     sight.ray.origin.copy(camera.position);
     sight.ray.direction.subVectors(point,camera.position);
     const distance=sight.ray.direction.length();
     sight.ray.direction.normalize();
-    return !blocked({},distance,sight);
+    return !blocked(target,distance,sight);
   }
   function setRay(pixel){
     if(pixel){
@@ -106,7 +115,37 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     cast.setFromCamera(ndc,camera);
     cast.far=Infinity;return true;
   }
-  function aim(pixel){
+  const doorHits=[],forward=vec();
+  function doorAction(door,contact){
+    const name=door.id==='bath'?'bathroom':'bedroom';
+    return {target:{id:'door',door,contact},caption:(door.closed?'Open ':'Close ')+name+' door'};
+  }
+  function withinReach(point,body){
+    // The loft and basement overlap the main floor in plan. A pull must
+    // sit above the walker's feet on the same level.
+    const height=point.y-body.y;
+    return height>0 && height<1.65 && Math.hypot(point.x-body.x,point.z-body.z)<=doorReach;
+  }
+  function nearbyDoor(body){
+    // From inside a room the open leaf is hidden behind its wall. Keep
+    // the action reachable by looking toward the clear opening on either side.
+    camera.getWorldDirection(forward);
+    forward.y=0;forward.normalize();
+    let best=null,score=Infinity;
+    for(const door of doors){
+      const p=door.opening;
+      if(!door.object.visible || !withinReach(p,body))continue;
+      const dx=p.x-body.x,dz=p.z-body.z,distance=Math.hypot(dx,dz);
+      if(!distance)continue;
+      const alignment=(dx*forward.x+dz*forward.z)/distance;
+      const rank=1-alignment+.12*distance;
+      // Give close approaches more latitude than the shared hall view.
+      if(alignment<(distance<1.55 ? .72 : .975) || rank>=score || !visibleFromCamera(p,{door}))continue;
+      best=doorAction(door);score=rank;
+    }
+    return best;
+  }
+  function aim(pixel,prompt=false){
     const body=getBody();
     if(!body || !available())return null;
     if(seated)return {target:seated,caption:'Stand up'};
@@ -128,6 +167,16 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
       closest=distance;best={target:t,caption:text};
     }
     if(!firewood.state?.held && !firewood.state?.inFlight && !activities.offeringFood){
+      const canUseDoor=doors.length && !outdoorsFloor(body.label) && !woodSplit?.equipped && !winterGear?.equipped;
+      if(canUseDoor)for(const door of doors){
+        if(!door.object.visible || !withinReach(door.center,body))continue;
+        if(!cast.ray.intersectBox(door.hitBounds,broadHit))continue;
+        cast.far=closest;doorHits.length=0;
+        cast.intersectObject(door.object,true,doorHits);
+        const contact=doorHits[0];
+        if(!contact || contact.distance>=closest || blocked({door},contact.distance))continue;
+        closest=contact.distance;best=doorAction(door,contact);
+      }
       // Use the visible surface so that individual logs can be lifted from a
       // pile and a click in the spaces between twigs still hits the ground.
       for(const source of [firewood,woodSplit,television]){
@@ -144,6 +193,9 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
         closest=contact.distance;
         best={target,caption:tv?'Use TV':'Pick up '+(woodNames[contact.kind]||'split wood')};
       }
+      // E and the action button may use the opening. A canvas tap must land
+      // on the actual leaf so that looking or tapping through it is harmless.
+      if(!best && prompt && canUseDoor)return nearbyDoor(body);
     }
     return best;
   }
@@ -185,6 +237,9 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     if(!item || !available())return false;
     if(seated){leave();return true;}
     const t=item.target;
+    if(t.door){
+      const used=barnDoors.toggle(t.door);schedule();return used;
+    }
     if(t.id==='sled'||t.id==='scoop'||t.id==='shovel'){
       const used=winterGear.use(t,cast.ray.direction);schedule();return used;
     }
@@ -206,7 +261,12 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     schedule();return true;
   }
   function currentAim(){
-    return aim(document.pointerLockElement===canvas?null:hover);
+    return aim(document.pointerLockElement===canvas?null:hover,true);
+  }
+  function grabAt(pixel){
+    if(!doors.length)return null;
+    const target=aim(pixel)?.target;
+    return target?.door ? target : null;
   }
   function throwAt(pixel){
     if(!available() || seated || !firewood.state?.held || activities.offeringFood || !setRay(pixel))return false;
@@ -253,7 +313,8 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     // Retest reach and sight after walking, and before acting on a pointer prompt.
     const aimed=currentAim();
     const target=aimed?.target;
-    const same=target===displayed || target?.contact && target.contact.object===displayed?.contact?.object &&
+    const same=target?.door ? target.door===displayed?.door && aimed.caption===caption :
+      target===displayed || target?.contact && target.contact.object===displayed?.contact?.object &&
       target.contact.instanceId===displayed.contact.instanceId;
     if(displayed && same && use(aimed) && !activities.open && !document.querySelector('dialog[open]'))canvas.focus({preventScroll:true});
   });
@@ -272,5 +333,5 @@ export function installWorldActions({model,canvas,camera,firewood,woodSplit,tele
     if(!aimed || (e.code==='KeyG' && aimed.target.id!=='wood' && !Object.hasOwn(woodNames,aimed.target.id)))return;
     if(use(aimed))e.preventDefault();
   });
-  return {update,leave,visibleFromCamera,get seated(){return !!seated;},get seatHeading(){return seated?.yaw;},get seatId(){return seated?.number;}};
+  return {update,leave,visibleFromCamera,grabAt,get seated(){return !!seated;},get seatHeading(){return seated?.yaw;},get seatId(){return seated?.number;}};
 }

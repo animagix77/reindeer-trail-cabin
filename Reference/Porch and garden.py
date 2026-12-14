@@ -169,13 +169,194 @@ def porch_structure(cedar):
     roof_frame.member((22.83,35.65,roof_top(35.65)-.242),(41.19,35.65,roof_top(35.65)-.242),.093,.181)
     for y in (26.01,36.53):
         roof_frame.member((22.4,y,roof_top(y)-.086),(41.6,y,roof_top(y)-.086),.039,.165)
-    for i in range(12):
-        x=22.48+i*(41.52-22.48)/11
-        roof_frame.member((x,25.70,roof_top(25.70)-.087),(x,36.53,roof_top(36.53)-.087),.041,.127)
-    for i in range(16):
-        x=22.4+(i+.5)*19.2/16
-        roof_frame.member((x,25.64,roof_top(25.64)-.014),(x,36.59,roof_top(36.59)-.014),19.2*ft/16-.0012,.020)
+    # The ceiling boards in covered-deck run across the exposed joists.
+    # Keep the shingle plane, fascia and stove-flue clearances unchanged.
+    for i in range(15):
+        x=22.48+i*(41.52-22.48)/14
+        roof_frame.member((x,25.70,roof_top(25.70)-.096),(x,36.53,roof_top(36.53)-.096),.049,.145)
+    pitch=(36.59-25.64)/23
+    for i in range(23):
+        y=25.64+(i+.5)*pitch
+        z=roof_top(y)-.014
+        a,b=(22.4,y,z),(41.6,y,z)
+        first=len(roof_frame.vertices)
+        roof_frame.member(a,b,pitch*ft-.002,.019)
+        # Follow the roof pitch so neither edge of the board enters the shingles.
+        origin=Vector(pos(*a))
+        rear=Vector((-si,-co,0))
+        for k in range(first,len(roof_frame.vertices)):
+            p=Vector(roof_frame.vertices[k])
+            p.z-=(p-origin).dot(rear)*.37/(11*ft)
+            roof_frame.vertices[k]=tuple(p)
     roof_frame.finish()
+
+
+def deck_wicker():
+    """A repeating over-under reed weave shared by the seats and table."""
+    import numpy as np
+    n = 256
+    y,x = (np.mgrid[0:n,0:n]+.5)*8/n
+    # Eight uprights and eight courses. Alternate courses bow behind each
+    # upright. Split the reeds lengthwise, with small variations in dye.
+    y += .035*np.sin(math.pi*x/2)
+    row = np.floor(y)
+    arch = np.cos(math.pi*(x+row))
+    across = abs(y-row-.5)*2
+    roll = np.clip((.94-across)*3.2,0,1)**.55
+    fiber = 1-.1*np.cos(across*math.tau*2)
+    dye = 1+.09*np.cos(row*math.pi*.75)+.055*np.sin(math.pi*(x*.5-row))
+    reed = (.235+.148*arch)*roll*fiber*dye
+    post = np.clip((-arch-.74)*3.9,0,1)**.45
+    shade = .029+reed*(1-post)+post*(.122+.053*roll)
+    rgba = np.ones((n,n,4),np.float32)
+    # The packed eight-bit albedo is sRGB. Compress the natural range of the
+    # gaps so distant courses mip into a warm, pale cane color.
+    linear = shade[:,:,None]*[1.32,.90,.55]
+    rgba[:,:,:3] = 1.055*linear**(1/2.4)-.055
+    tile = bpy.data.images.new('Wicker weave',n,n,alpha=False)
+    tile.pixels.foreach_set(rgba.ravel())
+    tile.pack()
+    wicker = mat('Outdoor wicker · woven taupe','#ffffff',rough=.61)
+    nodes = wicker.node_tree.nodes
+    shader = nodes.get('Principled BSDF')
+    texture = nodes.new('ShaderNodeTexImage')
+    texture.image = tile
+    # The viewer traces height from the same tile. Cycles uses a bump node.
+    relief = nodes.new('ShaderNodeBump')
+    relief.inputs['Distance'].default_value = .0045
+    relief.inputs['Strength'].default_value = .72
+    texture.location = (-650,330)
+    relief.location = (-350,-20)
+    connect = wicker.node_tree.links.new
+    connect(texture.outputs['Color'],shader.inputs['Base Color'])
+    connect(texture.outputs['Color'],relief.inputs['Height'])
+    connect(relief.outputs['Normal'],shader.inputs['Normal'])
+    return wicker
+
+
+def deck_wicker_uv(ob):
+    """Run each course around the continuous, eased sides of a softbox."""
+    uv = ob.data.uv_layers.new(name='Wrapped reed courses').data
+    verts = ob.data.vertices
+    for k in range(0,len(verts),64):
+        ring = [verts[k+16+i].co for i in range(16)]
+        edge = [0.]
+        for i in range(16):
+            edge.append(edge[-1]+(ring[(i+1)%16]-ring[i]).length)
+        scale = max(1,round(edge[-1]/.165))/edge[-1]
+        for i in range(50):
+            face = ob.data.polygons[k//64*50+i]
+            for li in face.loop_indices:
+                j = ob.data.loops[li].vertex_index
+                x,y,z = verts[j].co
+                if i < 2:
+                    # Top and bottom panels run parallel to the furniture.
+                    uv[li].uv = ((si*y-co*x)/.165,(-si*x-co*y)/.105)
+                else:
+                    index = (j-k)%16
+                    if (i-2)%16 == 15 and index == 0:
+                        index = 16
+                    uv[li].uv = (edge[index]*scale,z/.105)
+
+
+def deck_table_inlay(wood):
+    """Six inset panels, their center rail and the lighter slatted top in covered-deck."""
+    table = Timberwork('Porch · slatted dining table inset', wood, deck)
+    z = dp + .715
+    for y in (30.79, 31.675, 32.56):
+        table.member((27.73,y,z), (32.97,y,z), .10*ft, .014)
+    for x in (27.78, 29.49, 31.21, 32.92):
+        for y in (30.84, 31.725):
+            table.member((x,y,z), (x,y+.785,z), .10*ft, .014)
+    for start, end in ((27.83,29.44), (29.54,31.16), (31.26,32.87)):
+        pitch = (end-start)/8
+        for i in range(8):
+            x = start + (i+.5)*pitch
+            for y in (30.845, 31.73):
+                table.member((x,y,z-.001), (x,y+.775,z-.001), pitch*ft-.004, .014)
+    table.finish()
+
+
+def porch_lantern(tube, prism):
+    """Dark, hip-roofed hanging lantern beside the landing in deck-string-lights."""
+    bronze = mat('Porch lantern · aged bronze', '#493326', .56, .4)
+    pane = mat('Porch lantern · smoked panes', '#c9c6ae', .12, .19)
+    pane.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = .31
+    def p(h, x=0, y=0):
+        return pos(40.04+x/ft, 35.65+y/ft, dp+h)
+    # The cable hangs from the outer beam, clear of the step opening.
+    tube(bronze,p(1.895),p(1.979),.019,.019,10)
+    tube(bronze,p(1.705),p(1.895),.0024,.0024,5)
+    tube(bronze,p(1.679),p(1.713),.015,.006,10)
+    for a,b,r,s in ((1.428,1.445,.146,.146), (1.445,1.46,.121,.121),
+                    (1.598,1.61,.123,.123), (1.61,1.619,.154,.154),
+                    (1.619,1.68,.154,.052), (1.68,1.688,.058,.058)):
+        tube(bronze,p(a),p(b),r,s,6)
+    tube(pane,p(1.46),p(1.598),.112,.112,6)
+    for i in range(6):
+        # Match the basis of the six-sided vertical tubes above.
+        angle = math.tau*i/6 + theta
+        x,y = .114*math.sin(angle), -.114*math.cos(angle)
+        prism(bronze,p(1.459,x,y),p(1.6,x,y),.014)
+        prism(bronze,p(1.619,x*1.35,y*1.35),p(1.68,x*.46,y*.46),.006)
+
+
+def porch_pillow(material, push, center, width, bottom, height, thickness, tufted, tilt, shades):
+    """Two padded faces meeting at a welt, in seat-local coordinates."""
+    nx, nz = (24, 16) if tufted else (14, 12)
+    vertices, faces, edge = [], [], {}
+    for side in (-1, 1):
+        grid = {}
+        for j in range(nz+1):
+            v = 2*j/nz-1
+            for i in range(nx+1):
+                u = 2*i/nx-1
+                key = (i,j)
+                if key in edge:
+                    grid[key] = edge[key]
+                    continue
+                grid[key] = len(vertices)
+                if i in (0,nx) or j in (0,nz):
+                    edge[key] = len(vertices)
+                # The ties pull a continuous crease across the center. Fabric
+                # gathers fan out from each tie and the corners keep their ears.
+                loft = max(0,(1-u*u)*(1-v*v))**.36
+                tone = 1.
+                if tufted:
+                    q = abs(u)-.5
+                    d = q*q+.5*v*v
+                    crease = v-.071*math.sin(5*u+tilt)
+                    loft *= 1-.40*math.exp(-crease**2*33)
+                    loft *= 1-.86*math.exp(-d*15)
+                    loft *= 1-.20*math.cos(7*math.atan2(v,q))*math.exp(-d*6)
+                    tone -= .21*math.exp(-crease**2*68)+.39*math.exp(-d*32)
+                if shades is not None:
+                    shades.append(tone)
+                x = width*.5*u*(1-.072*v*v+.059*v**8)
+                z = bottom+height*(.5+.5*v*(1-.065*u**6))
+                z += (.036*u**4-.028)*(v+1)*.5+tilt*u
+                vertices.append(center(x,.127*v+side*thickness*loft,z))
+        for j in range(1,nz+1):
+            for i in range(1,nx+1):
+                quad = (grid[i-1,j-1],grid[i,j-1],grid[i,j],grid[i-1,j])
+                faces.append(quad if side == -1 else quad[::-1])
+    # Continuous narrow piping catches grazing light along the perimeter.
+    rim = ([(i,0) for i in range(nx)] + [(nx,j) for j in range(nz)] +
+           [(i,nz) for i in range(nx,0,-1)] + [(0,j) for j in range(nz,0,-1)])
+    path = [Vector(vertices[edge[key]]) for key in rim]
+    normal = (Vector(center(0,-1,0))-Vector(center(0,0,0))).normalized()
+    start = len(vertices)
+    for i, point in enumerate(path):
+        tangent = (path[(i+1)%len(path)]-path[i-1]).normalized()
+        up = tangent.cross(normal).normalized()
+        for k in range(5):
+            angle = math.tau*k/5
+            vertices.append(tuple(point+.0038*(normal*math.cos(angle)+up*math.sin(angle))))
+            if shades is not None:
+                shades.append(.77)
+            a,b = start+i*5, start+((i+1)%len(path))*5
+            faces.append((a+k,a+(k+1)%5,b+(k+1)%5,b+k))
+    push(material,vertices,faces)
 
 
 def deck_stove_flue(sx, sy, stove, galvanized, lining, tube, prism):

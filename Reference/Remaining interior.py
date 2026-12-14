@@ -21,7 +21,7 @@ def _furnish_remaining():
     if hasattr(glas,'surface_render_method'):glas.surface_render_method='BLENDED'
     mirror=material('Bathroom mirror','#afbec1',.74,.14);lamp=material('Warm opal shade','#f7edcd');lp=lamp.node_tree.nodes.get('Principled BSDF');lp.inputs['Emission Color'].default_value=(.82,.64,.37,1);lp.inputs['Emission Strength'].default_value=.48
     honey=material('Island stools · maple','#b68b59');dots=material('Decor · fern','#586c47');plaidA=material('Flannel red','#a54349')
-    blues=material('Lofted bed · turquoise','#4aabb8');graycloth=material('Lower bunk · indigo','#50596c');red=material('Double bed · rust linen','#b9524f');lightfabric=material('Cotton pillow','#d9d3c4')
+    blues=material('Lofted bed · turquoise','#4aabb8');graycloth=material('Lower bunk · indigo','#50596c');lightfabric=material('Cotton pillow','#d9d3c4')
     bathroom_tile=[material('Shower ledgestone '+str(j),c) for j,c in enumerate(('#bcb4a1','#a4947f','#b6ab96','#ccc7ba','#9e9280','#c2baa9'))]
     tile=material('Bath floor tile','#c3b5ac');shade=material('Roller shades','#d4ccbb');paper=material('Shelf stoneware','#d8d2be')
     empty=material('Walk volumes','#7596a0')
@@ -62,7 +62,11 @@ def _furnish_remaining():
     hall_left,hall_right=29.04,32.75
     hall_end=10.25
     hall_cap,hall_head=2.79,2.02
-    bath_open=(25.48,27.53)
+    # Match the two full-width sliders. The estimated bedroom return leaves
+    # room for the parked leaf, cased opening and unscaled hall tree.
+    primary_wall=21.04
+    bath_open=(24.36,26.90)
+    barn_width=3.18
     def hall_ceiling(x,y):
         return min(hall_cap,max(pz(0,x,y),entry_rake_z(x))-main-.13)
     def hall_breaks(x):
@@ -76,7 +80,7 @@ def _furnish_remaining():
             return max(roofZ(x,y,2),entry_rake_z(x))-main-.13
         if x>=21 and y>=kitchen_eave_y:
             return kitchen_vault_z(y)
-        if 23.44<=x<=hall_right+.01 and 10.25<=y<kitchen_eave_y:
+        if primary_wall-.01<=x<=hall_right+.01 and 10.25<=y<kitchen_eave_y:
             return kitchen_vault_z(kitchen_eave_y)
         return roofZ(x,y,1 if x<=21 else 2)-main-.13
     def wall(n,axis,f,a,b,material,openings=(),cap=None,partition=False,rev=False,ceiling=None,breaks=()):
@@ -318,8 +322,8 @@ def _furnish_remaining():
         face('Master bedroom · warm plaster behind hanging rail',
              [(bunk_partition+.008,a,.083),(bunk_partition+.008,b,.083),
               (bunk_partition+.008,b,hb),(bunk_partition+.008,a,ha)],pale)
-    wall('Primary bedroom barn door wall','x',23.45,10.25,15.48,pale,[(11.15,14.35,0,2.04)],None,True)
-    wall('Primary bedroom rear return','y',15.27,20.75,23.45,pale,(),2.35,True)
+    wall('Primary bedroom barn door wall','x',primary_wall,10.25,15.48,pale,[(11.24,14.26,0,2.04)],None,True)
+    wall('Primary bedroom rear return','y',15.27,20.75,primary_wall,pale,(),2.35,True)
     # The two faces follow the same jambs all the way in from the street
     # door. The bedroom-side plaster continues to the kitchen counter wall.
     wall('Full bedroom and front hall','x',hall_right,.13,hall_end,pale,[(3.05,6.05,0,2.02)],
@@ -333,16 +337,16 @@ def _furnish_remaining():
     wall('Primary side of shower partition','x',21.38,3.12,10.25,pale,(),None,True)
     wall('Bathroom front return','x',22.20,.13,3.12,sage,(),None,True)
     wall('Bath offset along front exterior step','y',3.12,21.38,22.20,pale,(),None,True)
-    wall('Bathroom sliding entry','y',10.25,21.38,29.04,amber,[(*bath_open,0,2.04)],None,True)
+    wall('Bathroom sliding entry','y',10.25,primary_wall,hall_left,amber,[(*bath_open,0,2.04)],None,True)
     # Sightline to the dining room from the narrow, straight front hall (L1040640).
     # Open shared junction: the camera in L1040618 sees the master, bathroom and stairs together.
-    wall('Master barn door stone return','x',23.45,15.48,18.15,terr,(),None,True)
+    wall('Master barn door stone return','x',primary_wall,15.48,18.15,terr,(),None,True)
     # Box in the plaster projection next to the Christmas tree, meeting the stone
     # pier at its finished end. Keep the passage beside the barn door clear.
     wall('Tree alcove · stair-side plaster','x',20.75,15.27,18.15,ochre,(),None,True)
-    wall('Tree alcove · living-room plaster','y',18.15,20.75,23.02,ochre,(),None,True,True)
+    wall('Tree alcove · living-room plaster','y',18.15,20.75,20.90,ochre,(),None,True,True)
     # The right end of the stone pier has a finished thickness toward the living room.
-    wall('Master pier return','y',18.15,23.02,23.45,terr,(),None,True)
+    wall('Master pier return','y',18.15,20.90,primary_wall,terr,(),None,True)
     # L1040640 shows a deep, square opening, with a sign and loft access
     # above it. The solid lintel closes both the tall hall and low kitchen side.
     obox('Front hall · plaster lintel',hall_left,hall_right,hall_end-.18,hall_end,hall_head,hall_cap,amber)
@@ -424,7 +428,7 @@ def _furnish_remaining():
         ('gable',(40.835,12.495),(40.835,10.20))]:
         face('Front bedroom · upper plaster at '+label,
              [(*a,2.17),(*b,2.17),(*b,2.302),(*a,2.302)],pale)
-    for y0,y1,left_edge,edge in [(3.12,7,bunk_partition,21.38),(7,10.25,front,21.38),(10.25,15.27,front,23.45)]:
+    for y0,y1,left_edge,edge in [(3.12,7,bunk_partition,21.38),(7,10.25,front,21.38),(10.25,15.27,front,primary_wall)]:
         corners=[(left_edge,y0),(left_edge,y1),(edge,y1),(edge,y0)]
         face('Primary bedroom · sloping plaster',[(x,y,primary_ceiling(y)) for x,y in corners],ceilingmat)
     # The adjusted room line now passes below the edge of the existing loft.
@@ -439,18 +443,18 @@ def _furnish_remaining():
     # bedroom-facing lining closes the wall above the door and its two returns.
     # All three infills start above the exposed doorway trim and rail.
     for label,a,b,finish_mat in [
-        ('barn door',(23.444,10.25),(23.444,15.27),pale),
-        ('headboard return',(23.45,15.264),(20.746,15.264),pale),
-        ('shower return',(21.374,10.256),(23.45,10.256),amber)]:
+        ('barn door',(primary_wall-.006,10.25),(primary_wall-.006,15.27),pale),
+        ('headboard return',(primary_wall,15.264),(20.746,15.264),pale),
+        ('shower return',(21.374,10.256),(primary_wall,10.256),amber)]:
         face('Primary bedroom · upper plaster at '+label,
              [(*a,2.17),(*b,2.17),(*b,primary_ceiling(b[1])+.004),(*a,primary_ceiling(a[1])+.004)],finish_mat)
     # A flat hall soffit meets the low north edge of the vault. Each side of
     # the interior gable is one plane; the return follows the primary room.
     hall_lid=kitchen_vault_z(kitchen_eave_y)
     face('Front hall · plaster soffit at kitchen entry',
-         [(23.44,hall_end,hall_lid),(23.44,kitchen_eave_y,hall_lid),
+         [(primary_wall-.01,hall_end,hall_lid),(primary_wall-.01,kitchen_eave_y,hall_lid),
           (hall_right,kitchen_eave_y,hall_lid),(hall_right,hall_end,hall_lid)],ceilingmat)
-    north=[(21,15.25),(23.45,15.25),(23.45,kitchen_eave_y),
+    north=[(21,15.25),(primary_wall,15.25),(primary_wall,kitchen_eave_y),
            (40.91,kitchen_eave_y),(40.91,kitchen_ridge_y),(21,kitchen_ridge_y)]
     south=[(21,kitchen_ridge_y),(40.91,kitchen_ridge_y),(40.91,25.92),(21,25.92)]
     for slope,outline in [('hall side',north),('slider side',south)]:
@@ -460,7 +464,7 @@ def _furnish_remaining():
     # ceiling heights. Finish both pieces above its existing 2.35 m wall.
     for xa,xb,high_a,high_b in [
         (20.75,20.89,soffit(20.75,15.27),soffit(20.89,15.27)),
-        (20.89,23.45,kitchen_vault_z(15.27),kitchen_vault_z(15.27))]:
+        (20.89,primary_wall,kitchen_vault_z(15.27),kitchen_vault_z(15.27))]:
         face('Living to kitchen · plaster above bedroom return',
              [(xa,15.27,2.35),(xb,15.27,2.35),(xb,15.27,high_b+.005),(xa,15.27,high_a+.005)],pale)
 
@@ -510,8 +514,15 @@ def _furnish_remaining():
             profile=np.repeat([1,0,0,2,0,3,0,2,1,0,0,2,0,3,0,2],16)
             warp=rgb[profile[x]];weft=rgb[profile[y]];t=(.5+.23*np.sin((x+y)*pi/2))[:,:,None]
             arr=t*warp+(1-t)*weft
-        elif mode=='tweed':
-            arr=np.ones((N,N,3))*[154,181,177]+np.cos((x+y)*pi/9)[:,:,None]*3
+        elif mode=='red_quilt':
+            # One repeat per padded square. Narrow darker channels follow
+            # the dips in the cloth, with a running stitch along each seam.
+            a=np.minimum(x,N-x-1);b=np.minimum(y,N-y-1)
+            d=np.minimum(a,b)
+            stitch=((a<1)&(y%8<5))|((b<1)&(x%8<5))
+            tone=1-.26*np.exp(-d/6)-.28*np.exp(-d/1.8)+.17*stitch
+            tone+=.07*np.cos((x+y)*pi/16)*np.exp(-d/18)
+            arr=tone[:,:,None]*[150.,17.,39.]
         elif mode=='stone':
             coarse=ra.normal(0,1,(32,32));coarse=coarse.repeat(8,0).repeat(8,1)
             arr=np.ones((N,N,3))*[80,70,62]+coarse[:,:,None]*5+ra.normal(0,12,(N,N,1))
@@ -520,26 +531,37 @@ def _furnish_remaining():
         arr=np.clip(arr+ra.normal(0,2.3,(N,N,1)),0,255)/255
         rgba=np.concatenate([arr,np.ones((N,N,1))],axis=2).astype(np.float32)
         im=bpy.data.images.new('Cabin textile | '+label,N,N,alpha=True)
-        # Blender pixel buffers take linear values.
-        rgba[:,:,:3]=np.where(rgba[:,:,:3]<=.04045,rgba[:,:,:3]/12.92,((rgba[:,:,:3]+.055)/1.055)**2.4)
+        # The packed byte image stores the woven palette in sRGB. Applying
+        # a second transfer here turned the crimson quilt almost black.
         im.pixels.foreach_set(rgba.ravel());im.pack()
         tex=data.node_tree.nodes.new('ShaderNodeTexImage');tex.image=im;data.node_tree.links.new(tex.outputs['Color'],data.node_tree.nodes.get('Principled BSDF').inputs['Base Color']);return data
     tartan=patterned('Cabin red plaid','check');bunksheet=patterned('Bunk · gray-blue flannel','bluecheck');pillowprint=patterned('Buffalo check pillow','pillow')
-    wash=patterned('Sea-glass cotton','tweed');islandstone=patterned('Kitchen · mottled island top','stone')
-    def drape(b,x0,x1,y0,y1,h,m,drop=.125):
+    red=patterned('Double bed · stitched crimson quilt','red_quilt')
+    islandstone=patterned('Kitchen · mottled island top','stone')
+    def drape(b,x0,x1,y0,y1,h,m,drop=.125,foot_throw=False):
         # Grid coordinates extend over the side of the horizontal surface and gather at corners.
         w=(x1-x0)*ft;l=(y1-y0)*ft;E=.042
         def arr(n,vv):return [-drop,-.065,-.022]+[vv*i/n for i in range(n+1)]+[vv+.022,vv+.065,vv+drop]
         rows=[]
-        for yp in arr(23,l):
+        # A folded throw lies across the foot. Only its left and right ends
+        # fall over the quilt. The long edges are rolled into a narrow hem.
+        ys=[0,.009,.027]+[l*i/12 for i in range(1,12)]+[l-.027,l-.009,l] if foot_throw else arr(35 if m==red else 23,l)
+        for yp in ys:
             row=[]
-            for xp in arr(20,w):
+            for xp in arr(25 if m==red else 20,w):
                 xx=max(0,min(w,xp));yy=max(0,min(l,yp));ex=xp-xx;ey=yp-yy;rr=math.hypot(ex,ey)
                 dd=0
                 if rr:
                     swell=E*(1-exp(-rr/E))+.005*(sin(21*xp+29*yp)+.6*cos(17*yp))*(1-exp(-rr/.025));xx+=swell*ex/rr;yy+=swell*ey/rr;dd=rr-E*(1-exp(-rr/E))
                 dz=.004*sin(7*xp+2*yp)*sin(7*yp)+.007*exp(-((xp-.18-.31*yp)/.045)**2)
-                row.append((b.vert((x0*ft+xx,y0*ft+yy,h-dd+dz)),(xp/.29,yp/.29)))
+                if foot_throw:
+                    dz+=.005*sin(21*yp+2*xp)*sin(7*yp)-.005*exp(-min(yp,l-yp)/.009)
+                    yy+=.018*cos(4*xp+yp)+.022*xp
+                uv=(xp/.29,yp/.29)
+                if m==red:
+                    uv=(5*xp/w,7*yp/l)
+                    dz+=.013*abs(sin(pi*uv[0])*sin(pi*uv[1]))**.55
+                row.append((b.vert((x0*ft+xx,y0*ft+yy,h-dd+dz)),uv))
             rows.append(row)
         for j in range(len(rows)-1):
             for i in range(len(rows[0])-1):
@@ -598,9 +620,15 @@ def _furnish_remaining():
                 b.cube((xx*ft,(-l/2+.74)*ft,.667),(.675,.185,.37),floral,3.8,(.32,.026*s,-.05*s),pillow=True)
         else:
             bx(b,-w/2-.01,w/2+.01,l/2-.12,l/2+.04,.125,.292,darkoak)
-            drape(b,-w/2,w/2,-l/2+.21,l/2,.51,quilt,.125)
+            # red-bedroom and red-bedroom-doorway show a full red skirt,
+            # plaid at the foot and a pair of gray shams behind the prints.
+            drape(b,-w/2,w/2,-l/2+.21,l/2,.512,quilt,.338)
+            drape(b,-w/2-.068,w/2+.068,l/2-2.6,l/2-.24,.536,
+                  furniture_lib['_if_woven'](),.405,foot_throw=True)
             for s in (-1,1):
-                b.cube((s*w*.238*ft,(-l/2+.44)*ft,.642),(.643,.161,.320),front_checks,3.5,
+                b.cube((s*w*.243*ft,(-l/2+.36)*ft,.685),(.655,.154,.395),graycloth,3.6,
+                       (.24,-s*.024,s*.034),pillow=True)
+                b.cube((s*w*.238*ft,(-l/2+.84)*ft,.642),(.643,.161,.320),front_checks,3.5,
                        (.34,s*.018,s*.050),pillow=True)
     queen=group('Main bedroom | weathered plank queen, buffalo-check cover and floral shams',(15.59,11.68,0),180)
     bed(queen,5.0,6.56,buffalo,True);finish(queen);collider('bedroom_queen',12.99,18.19,8.33,15.12,0,.55)
@@ -732,7 +760,15 @@ def _furnish_remaining():
             dy=corners[2][0]-corners[1][0]
             board(corners,.019,.038,(dy,top-bottom),15+i)
         # Flat bar and wide black straps, with separate rollers and fastening heads.
-        bx(panel,.155,.200,track_start,track_end,2.073,2.112,rail)
+        track=group(label+'Track',origin,yaw)
+        bx(track,.155,.200,track_start,track_end,2.073,2.112,rail)
+        # Stand-offs and stops stay attached to the wall when the leaf travels.
+        for i in range(6):
+            u=track_start+.09+(track_end-track_start-.18)*i/5
+            line(track,(10.25-origin[1] if yaw else primary_wall-origin[0],u,2.093),(.155,u,2.093),.012,rail,12)
+        for u in (track_start+.055,track_end-.055):
+            bx(track,.145,.22,u-.036,u+.036,2.067,2.143,rail)
+        finish(track)
         for u in (.28,panels-.28):
             bx(panel,.132,.178,u-.066,u+.066,1.877,2.129,rail)
             line(panel,(.095,u,2.124),(.184,u,2.124),.033,rail,20)
@@ -740,6 +776,10 @@ def _furnish_remaining():
         for z in (.893,1.072):
             line(panel,(.125,handle_u,z),(.232,handle_u,z),.012,rail)
         line(panel,(.232,handle_u,.893),(.232,handle_u,1.072),.013,rail,12)
+        # Flush finger pull on the room side clears the door casing.
+        bx(panel,-.077,-.068,handle_u-.09,handle_u+.09,.893,1.072,rail)
+        for u in (handle_u-.086,handle_u+.086):
+            bx(panel,-.085,-.077,u-.008,u+.008,.893,1.072,steel)
         finish(panel)
     # Park the master leaf to the right of its opening over the stone-faced return.
     sr=random.Random(551);stones=[material('Master door · stone '+str(i),c) for i,c in enumerate(('#9b958e','#817b75','#a69e90','#a29585','#7d7a75','#b2aa9c'))]
@@ -749,7 +789,7 @@ def _furnish_remaining():
         while yy<18.13:
             ww=min(sr.uniform(.40,1.50),18.14-yy)
             if ww<.012:break
-            bx(qdec,23.47,23.53+sr.random()*.07,yy,yy+ww-.009,zs,zs+hz-.003,sr.choice(stones))
+            bx(qdec,primary_wall+.02,primary_wall+.08+sr.random()*.07,yy,yy+ww-.009,zs,zs+hz-.003,sr.choice(stones))
             yy+=ww
         zs+=hz
     # L1040618 shows continuous horizontal pine boards behind the black track.
@@ -758,7 +798,7 @@ def _furnish_remaining():
         bottom=2.045+i*.132
         upper=bottom+.130
         for left,right in ((10.30,kitchen_eave_y),(kitchen_eave_y,18.15)):
-            zl,zr=topz(23.47,left),topz(23.47,right)
+            zl,zr=topz(primary_wall+.02,left),topz(primary_wall+.02,right)
             if max(zl,zr)<=bottom+.0001:continue
             edge=[(left,zl),(right,zr)]
             if abs(zl-zr)>.0001:
@@ -768,16 +808,15 @@ def _furnish_remaining():
             edge=sorted((y,min(upper,z)) for y,z in edge if z>=bottom)
             cap=[(y,z) for y,z in reversed(edge) if z>bottom+.0001]
             outline=[(edge[0][0],bottom),(edge[-1][0],bottom)]+cap
-            face('Barn door gable · pine boarding',[(23.625,y,z) for y,z in outline],door_pine,
+            face('Barn door gable · pine boarding',[(primary_wall+.175,y,z) for y,z in outline],door_pine,
                  [(z*3.4+i*.183,y*ft*.48+i*.471) for y,z in outline])
-    barn_door('Master · open knotty-pine barn door',(23.73,14.42,0),0,3.18,-3.41,3.69,.22)
+    barn_door('BarnDoorPrimary',(primary_wall+.28,14.42,0),0,barn_width,-3.41,3.69,.22)
     # With this 90° rotation, the broad face, pull and track all face the kitchen.
     # The door extends toward -X, to the right in the head-on bathroom view.
-    barn_door('Bathroom · open knotty-pine barn door',(25.54,10.41,0),90,2.09,-2.12,2.15,.20,True)
-    collider('bathroom_parked_leaf',23.45,25.54,10.34,10.55,.025,2.02)
+    barn_door('BarnDoorBath',(24.32,10.49,0),90,barn_width,-2.69,3.24,.22,True)
     finish(qdec)
-    double=group('Front bedroom | full bed, sea-glass cover and checked pillow',(38.36,9.15,0),180)
-    bed(double,4.50,6.27,wash);finish(double);collider('bedroom_double',36.04,40.68,5.96,12.32,0,.49)
+    double=group('Front bedroom | full bed, red quilt and folded plaid throw',(38.36,9.15,0),180)
+    bed(double,4.50,6.27,red);finish(double);collider('bedroom_double',36.04,40.68,5.96,12.32,0,.49)
     dbl=group('Front bedroom | paneled pine door and small nightstand',(hall_right-32.75,0,0))
     # Door swings into the room and parks beside the photographed bedside table.
     bx(dbl,32.80,35.70,5.87,6.00,.028,1.997,woodboard)
@@ -949,7 +988,7 @@ def _furnish_remaining():
     # The wood hall tree separates the front passage from the bathroom (IMG_3969).
     # The rack fits between the bathroom casing and the edge of the hall jamb.
     rack=group('Front hall | shoe bench, shelves and coat hooks')
-    rack.transform=Matrix.Translation((27.68*ft,0,0)) @ Matrix.Diagonal((.67,1,1,1)) @ Matrix.Translation((-28.81*ft,0,0))
+    rack.transform=Matrix.Translation(((hall_left-30.79)*ft,0,0))
     bx(rack,28.91,30.69,10.34,10.61,.07,1.86,darkoak)
     for xx in (28.96,30.51):
         bx(rack,xx,xx+.12,10.42,11.54,.025,.49,woodboard)
@@ -964,7 +1003,7 @@ def _furnish_remaining():
         line(rack,(xx,10.62,1.58),(xx,10.77,1.55),.010,rail)
         line(rack,(xx,10.77,1.55),(xx,10.80,1.59),.009,rail)
     bx(rack,28.81,30.79,10.33,11.01,1.87,1.925,darkoak)
-    collider('hall_tree_bench',27.68,29.01,10.33,11.64,0,1.925)
+    collider('hall_tree_bench',hall_left-1.98,hall_left,10.33,11.64,0,1.925)
     finish(rack);finish(foyer)
     tree_script=work/'Christmas tree.py'
     exec(compile(tree_script.read_text(),str(tree_script),'exec'),{**globals(),**locals()})
@@ -976,5 +1015,5 @@ def _furnish_remaining():
     for tag,p,t,power,radius in [('Kitchen',(33,20.2,2.30),(36,20.2,.8),105,1.6),('Dining',(26.4,23.4,2.02),(25,22,.65),55,1.15),('Queen room',(16.3,10,2.23),(15.6,11.5,.52),57,1.45),('Bunk room',(4.1,9.2,1.99),(4.0,5.6,.8),33,.95),('Double room',(36.6,8.4,2.13),(35.8,8.5,.57),40,1.0),('Bathroom',(27.3,5.1,2.06),(25.7,4.7,.99),35,.72),('Front hall',(31.0,5.2,2.06),(31.0,3.0,.60),37,.98)]:
         area_light('Room daylight · '+tag,p,t,power,radius,(1,.91,.80))
     rooms_extra['source']='Appraisal p.20 envelope and room names; owner references L1040596, 598, 605, 608, 612, 614, 618, 619, 621–624, 636, 639 and July–December photographs. Partition dimensions and furniture positions reconstructed.'
-    rooms_extra['clear_thresholds_ft']='Front x29.48–32.52 at y0; rear slider x29.1–32.26 at y26; front bedroom y3.05–6.05 at x32.75; bunk x2–4.9 at y15.25 from living room; main bedroom y11.15–14.35 at x23.45; bath x25.48–27.53 at y10.25.'
+    rooms_extra['clear_thresholds_ft']='Front x29.48–32.52 at y0; rear slider x29.1–32.26 at y26; front bedroom y3.05–6.05 at x32.75; bunk x2–4.9 at y15.25 from living room; main bedroom y11.24–14.26 at x21.04; bath x24.36–26.90 at y10.25.'
 _furnish_remaining()

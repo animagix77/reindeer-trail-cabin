@@ -4,7 +4,7 @@
   const print = matchMedia('print');
   const clamp = value => Math.max(0, Math.min(1, value));
   const between = (value, from, to) => clamp((value - from) / (to - from));
-  const buildDuration = 5000;
+  const buildDuration = 3200;
   let drawing;
   let frame = 0;
   let startedAt;
@@ -70,14 +70,17 @@
   }
 
   function animate(now) {
-    const progress = clamp((now - startedAt) / buildDuration);
+    const rect = art.getBoundingClientRect();
+    // Let fast readers finish the drawing before it leaves the viewport.
+    const progress = Math.max(lastProgress, clamp((now - startedAt) / buildDuration),
+      between(rect.top + rect.height * .5, innerHeight * .59, innerHeight * .18));
     render(progress);
     frame = progress < 1 ? requestAnimationFrame(animate) : 0;
   }
 
   // Let the visitor see most of the sheet before drawing its first line.
-  const readingMargin = '0px 0px -' + Math.round(Math.min(150, innerHeight * .2)) + 'px 0px';
-  const artThresholds = [.65, .45, .25, .05];
+  const readingMargin = '0px 0px -' + Math.round(Math.min(80, innerHeight * .1)) + 'px 0px';
+  const artThresholds = [.35, .15, .05];
   const entryObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     if (startedAt !== undefined || lastProgress === 1) return;
     if (!entries.some(entry => {
@@ -119,126 +122,96 @@
   motion.addEventListener('change', event => { if (event.matches) finish(); });
   print.addEventListener('change', event => { if (event.matches) finish(); });
 
-  // The waiting state is applied only when we can actually play the reveal.
-  if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
+  const hero = document.querySelector('.hero');
+  const story = document.querySelector('.cabin-details');
+  const landscape = story.querySelector('.story-landscape');
+  const articles = [...story.querySelectorAll('article')];
+  const photos = articles.map(article => article.querySelector('img'));
+  const deck = document.querySelector('.tour-panel');
+  const wide = matchMedia('(min-width: 48rem) and (min-height: 34rem)');
+  const ease = t => t * t * (3 - 2 * t);
+  let tracking = false;
+  let scheduled = 0;
 
-  const title = {from: {opacity: .1, transform: 'translateY(30px)'}, duration: 1350};
-  const copy = {from: {opacity: .18, transform: 'translateY(16px)'}, duration: 1050};
-  const ink = {from: {opacity: .24}, duration: 850};
-  const backdrop = {from: {opacity: .48}, duration: 1450, wipe: true};
-  const pending = new WeakMap();
-  const playing = new Map();
-  function play(item, effect) {
-    playing.get(item)?.cancel();
-    if (motion.matches || print.matches || item.matches(':focus-within') || item.closest(':focus-visible')) return;
-    const frames = [effect.from, {}];
-    if (effect.wipe) {
-      item.setAttribute('data-photo-wipe', '');
-      frames[0] = {...effect.from, maskPosition: '50% 100%'};
-      frames[1] = {maskPosition: '50% 0%'};
-    }
-    const animation = item.animate(frames, {
-      duration: effect.duration, delay: effect.delay ?? 0, easing: 'cubic-bezier(.3,.08,.24,1)', fill: 'backwards'
-    });
-    playing.set(item, animation);
-    animation.onfinish = animation.oncancel = () => {
-      if (playing.get(item) !== animation) return;
-      playing.delete(item);
-      item.removeAttribute('data-photo-wipe');
-    };
-  }
+  // One layout read pass per scroll frame. The image curtain follows the
+  // boundary between two paragraphs in either direction, with no scroll lock.
+  function update() {
+    scheduled = 0;
+    const vh = innerHeight;
+    const cover = hero.getBoundingClientRect();
+    const walk = deck.getBoundingClientRect();
+    const scenes = tracking ? articles.map(article => article.getBoundingClientRect()) : [];
+    const exit = clamp(-cover.top / cover.height);
+    const sweep = between(vh - walk.top, 0, vh + walk.height);
+    hero.style.setProperty('--hero-shift', (exit * 24).toFixed(2) + '%');
+    hero.style.setProperty('--hero-scale', 1 + exit * .088);
+    hero.style.setProperty('--letter-shift', (exit * -5).toFixed(2) + '%');
+    deck.style.setProperty('--inset', (8 * (1 - ease(between(walk.top, vh, vh * .34)))) + '%');
+    deck.style.setProperty('--deck-shift', (sweep * 12 - 6) + '%');
 
-  function reveal(entries, observer) {
-    for (const entry of entries) {
-      if (!entry.isIntersecting || entry.intersectionRatio < observer.thresholds[0]) continue;
-      const item = entry.target;
-      observer.unobserve(item);
-      const effect = pending.get(item);
-      pending.delete(item);
-      item.style.removeProperty('--reveal-wait');
-      item.removeAttribute('data-reveal-wait');
-      if (effect) play(item, effect);
+    if (!tracking) return;
+    for (const [i, scene] of scenes.entries()) {
+      if (i) {
+        const reveal = ease(between(scene.top, vh * .72, vh * .28));
+        photos[i].style.clipPath = 'inset(' + (100 - reveal * 100) + '% 0 0)';
+      }
+      const progress = between(scene.top, vh, -scene.height);
+      photos[i].style.transform = 'translateY(' + (progress * 9 - 4.5) + '%) scale(1.10)';
     }
   }
 
-  const readingArea = new IntersectionObserver(reveal, {threshold: .35, rootMargin: readingMargin});
-  // Large backdrops can exceed a short landscape viewport. The inset alone
-  // keeps their start in view. Footer items can reach a scroll limit.
-  const largeMedia = new IntersectionObserver(reveal, {threshold: .1, rootMargin: readingMargin});
-  const scrollEnd = new IntersectionObserver(reveal, {threshold: .35});
+  function requestUpdate() {
+    if (!scheduled) scheduled = requestAnimationFrame(update);
+  }
 
-  function watch(item, effect, delay) {
-    const observer = item.closest('footer, #guest-message') ? scrollEnd
-      : item.matches('.hero-media, .tour-panel > img') ? largeMedia : readingArea;
-    item.setAttribute('data-reveal-wait', '');
-    item.style.setProperty('--reveal-wait', effect.wipe ? 0 : effect.from.opacity);
-    pending.set(item, {...effect, delay});
-    // A lazy photo should still get its full wipe on a slow connection.
-    if (effect.wipe && item instanceof HTMLImageElement && !item.complete) {
-      const ready = () => {
-        item.removeEventListener('load', ready);
-        item.removeEventListener('error', ready);
-        if (item.isConnected) observer.observe(item);
-      };
-      item.addEventListener('load', ready);
-      item.addEventListener('error', ready);
+  function configure() {
+    cancelAnimationFrame(scheduled);
+    scheduled = 0;
+    const active = !motion.matches && !print.matches;
+    tracking = active && wide.matches;
+    story.classList.toggle('tracking', tracking);
+    for (const [i, photo] of photos.entries()) {
+      if (tracking) landscape.append(photo);
+      else {
+        articles[i].prepend(photo);
+        photo.style.removeProperty('clip-path');
+        photo.style.removeProperty('transform');
+      }
+    }
+    window.removeEventListener('scroll', requestUpdate);
+    window.removeEventListener('resize', requestUpdate);
+    if (active) {
+      window.addEventListener('scroll', requestUpdate, {passive:true});
+      window.addEventListener('resize', requestUpdate);
+      update();
     } else {
-      observer.observe(item);
+      for (const name of ['--hero-shift','--hero-scale','--letter-shift']) hero.style.removeProperty(name);
+      for (const name of ['--inset','--deck-shift']) deck.style.removeProperty(name);
     }
   }
+  for (const media of [wide, motion, print]) media.addEventListener('change', configure);
+  configure();
+  document.fonts?.ready.then(() => { if (!motion.matches && !print.matches) requestUpdate(); });
 
-  function watchAll(selector, effect, delay = 0) {
-    document.querySelectorAll(selector).forEach(item => watch(item, effect, delay));
-  }
-
-  watchAll('.hero-media, .tour-panel > img', backdrop);
-  watchAll('.masthead .wordmark, .wide-nav a, .nav-stay, .mobile-nav summary, .mobile-nav a', ink);
-  watchAll('.hero-location, .intro-aside > .cabin-eyebrow, .section-top .cabin-eyebrow, #reviews-heading, .tour-inner > .cabin-eyebrow', ink);
-  watchAll('.heading-line:first-child, .section-top h2, .reviews-score, #review-stays-title, .contact-intro h2', title, 40);
-  watchAll('.heading-line:last-child', title, 280);
-  watchAll('.aside-byline, .intro-main > p, .cabin-details p, .reviews-credit, .tour-inner > p:not(.cabin-eyebrow), .stay-options p, .contact-intro p', copy, 85);
-  watchAll('.cabin-details h3, .stay-options h3', copy);
-  watchAll('.hero-actions, .blueprint-link, .expand-slides, .reviews-source, .reviews-date, .tour-inner .cabin-action, .stay-options .cabin-action', ink, 115);
-  document.querySelectorAll('.facts li').forEach((item, index) => watch(item, copy, Math.min(index, 3) * 45));
-  // The viewport observer also respects the review lane's horizontal clip.
-  watchAll('.review-lane time', ink);
-  watchAll('.review-lane h4', copy, 35);
-  watchAll('.review-lane p', copy, 75);
-  watchAll('#guest-message label:not(.contact-trap), #guest-email, #guest-note, #message-hint, #message-submit, #open-host-inbox', ink, 45);
-  watchAll('.footer-inner > *', ink);
-
-  // Observe the stationary tile so clipping its contents cannot retrigger it.
-  const tiles = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) entry.target.dataset.galleryReveal = 'waiting';
-      else if (entry.intersectionRatio >= .2) entry.target.dataset.galleryReveal = 'visible';
-    }
-  }, {threshold: [0, .2]});
-
-  for (const tile of document.querySelectorAll('#slide-home')) {
-    tile.dataset.galleryReveal = 'waiting';
-    const image = tile.querySelector('img');
-    if (image.complete) tiles.observe(tile);
-    else {
-      const ready = () => {
-        image.removeEventListener('load', ready);
-        image.removeEventListener('error', ready);
-        tiles.observe(tile);
-      };
-      image.addEventListener('load', ready);
-      image.addEventListener('error', ready);
-    }
-  }
-
-  function stopReveals() {
-    for (const animation of playing.values()) animation.cancel();
-  }
-  motion.addEventListener('change', () => { if (motion.matches) stopReveals(); });
-  print.addEventListener('change', () => { if (print.matches) stopReveals(); });
-  window.addEventListener('beforeprint', stopReveals);
-  document.addEventListener('focusin', ({target}) => {
-    for (const [item, animation] of playing) {
-      if (item.contains(target) || target.contains(item)) animation.cancel();
+  // A short, one-time typesetting entrance. Copy remains readable even if
+  // intersection events never arrive, including on a restored back scroll.
+  if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
+  const entrances = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      entrances.unobserve(target);
+      if (motion.matches || print.matches) continue;
+      const line = target.matches('.heading-line');
+      const animation = target.animate([
+        {opacity: line ? .42 : .72, transform: 'translateY(' + (line ? '.32em' : '16px') + ')'},
+        {opacity: 1, transform: 'none'}
+      ], {duration: line ? 950 : 720, delay: line && target.matches(':last-child') ? 105 : 0,
+        easing:'cubic-bezier(.2,.72,.19,1)', fill:'backwards'});
+      const cancel = () => animation.cancel();
+      motion.addEventListener('change', cancel, {once:true});
+      animation.finished.catch(() => {}).finally(() => motion.removeEventListener('change', cancel));
     }
   });
+  document.querySelectorAll('.heading-line, .section-top h2, .facts li, .story-scenes h3, .reviews-score, #review-stays-title, .contact-intro h2')
+    .forEach(item => entrances.observe(item));
 })();

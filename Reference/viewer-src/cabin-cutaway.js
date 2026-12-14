@@ -1,6 +1,6 @@
 import {
-  ACESFilmicToneMapping, Box2, Box3, Color, DirectionalLight, HemisphereLight, MathUtils,
-  Mesh, OrthographicCamera, PCFShadowMap, PlaneGeometry, Scene, ShadowMaterial,
+  ACESFilmicToneMapping, Box2, Box3, CanvasTexture, Color, DirectionalLight, HemisphereLight, MathUtils,
+  Mesh, MeshBasicMaterial, OrthographicCamera, PCFShadowMap, PlaneGeometry, Scene, ShadowMaterial,
   SRGBColorSpace, Vector2, Vector3, WebGLRenderer
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -22,6 +22,54 @@ function releaseMeshes(root) {
     texture.source?.data?.close?.();
   }
   for (const geometry of geometries) geometry.dispose();
+}
+
+// Project the actual foundation edges onto the paper. A short contact shadow
+// and a broad penumbra share one texture, even while the camera is in motion.
+function foundationShadow(main, bounds, span) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const scale = canvas.width / span;
+  const origin = bounds.getCenter(new Vector3());
+  const a = new Vector3(), b = new Vector3();
+  ctx.beginPath();
+  main.traverse(node => {
+    if (!node.isMesh || !node.geometry.index) return;
+    const {index, attributes} = node.geometry;
+    node.geometry.computeBoundingBox();
+    if (node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld).min.y > bounds.min.y + .01) return;
+    for (let i = 0; i < index.count; i++) {
+      a.fromBufferAttribute(attributes.position, index.getX(i)).applyMatrix4(node.matrixWorld);
+      if (a.y > bounds.min.y + .01) continue;
+      const next = i % 3 === 2 ? i - 2 : i + 1;
+      b.fromBufferAttribute(attributes.position, index.getX(next)).applyMatrix4(node.matrixWorld);
+      if (b.y > bounds.min.y + .01) continue;
+      // Offset the stroke outside the texture so only its soft shadow is visible.
+      ctx.moveTo((a.x - origin.x) * scale - canvas.width / 2, (a.z - origin.z) * scale + canvas.height / 2);
+      ctx.lineTo((b.x - origin.x) * scale - canvas.width / 2, (b.z - origin.z) * scale + canvas.height / 2);
+    }
+  });
+  ctx.lineCap = 'round';
+  ctx.shadowOffsetX = canvas.width;
+  ctx.shadowColor = 'rgba(43,49,39,.16)';
+  ctx.shadowBlur = scale * 1.15;
+  ctx.lineWidth = scale * 1.05;
+  ctx.stroke();
+  ctx.shadowColor = 'rgba(42,37,28,.32)';
+  ctx.shadowBlur = scale * .23;
+  ctx.lineWidth = scale * .2;
+  ctx.stroke();
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  const shadow = new Mesh(new PlaneGeometry(span, span), new MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false
+  }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(origin.x, bounds.min.y - .015, origin.z);
+  shadow.renderOrder = -1;
+  return shadow;
 }
 
 // The deck and entry stairs occupy opposite corners of the footprint. Frame
@@ -80,8 +128,8 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
     }
   });
 
-  const daylight = new DirectionalLight(0xffedcf, 2.55);
-  daylight.position.copy(center).add(new Vector3(.45, 1.65, -.7).multiplyScalar(span));
+  const daylight = new DirectionalLight(0xffe5bd, 2.95);
+  daylight.position.copy(center).add(new Vector3(.74, 1.52, -.56).multiplyScalar(span));
   daylight.target.position.copy(center);
   daylight.castShadow = true;
   const reach = span * .7;
@@ -90,8 +138,8 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
   daylight.shadow.mapSize.set(2048, 2048);
   daylight.shadow.normalBias = .017;
   daylight.shadow.bias = -.00015;
-  const sky = new HemisphereLight(0xfff8e8, 0xc2c6b8, 1.8);
-  const bounce = new DirectionalLight(0xdfe9f2, .82);
+  const sky = new HemisphereLight(0xf5f8ff, 0xd8c9ac, 1.65);
+  const bounce = new DirectionalLight(0xe0efff, .94);
   bounce.position.copy(center).add(new Vector3(-span, span * .7, span));
   bounce.target = daylight.target;
   scene.add(sky, daylight, daylight.target, bounce);
@@ -101,6 +149,8 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
   ground.position.set(center.x, bounds.min.y - .025, center.z);
   ground.receiveShadow = true;
   scene.add(ground);
+  const contact = foundationShadow(main, bounds, span);
+  if (contact) scene.add(contact);
   renderer.shadowMap.needsUpdate = true;
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, .05, span * 8);
@@ -121,27 +171,75 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
   controls.update();
   controls.saveState();
 
-  // Only the roof needs translucent materials during its first lift. Keep the
-  // shared siding and timber opaque on the main floor and in the loft.
-  const roofCoats = new Map();
-  const roofBase = roof?.position.y || 0;
-  let opened = !roof || reduce(), liftElapsed = 0, liftTime = null;
-  if (roof) {
-    roof.visible = !opened;
-    roof.traverse(node => {
+  // The loft, roof and main floor share finishes. Use temporary coats only
+  // during each lift so the settled model keeps the original depth ordering.
+  function liftingLayer(group, distance, castsShadow) {
+    if (!group) return;
+    const base = group.position.y;
+    const meshes = [], coats = new Map();
+    group.traverse(node => {
       if (!node.isMesh) return;
-      node.castShadow = false;
-      if (opened) return;
-      const faded = [].concat(node.material).map(source => {
-        if (!roofCoats.has(source)) {
+      const original = node.material;
+      const faded = [].concat(original).map(source => {
+        if (!coats.has(source)) {
           const copy = source.clone();
           copy.transparent = true;
-          roofCoats.set(source, copy);
+          coats.set(source, copy);
         }
-        return roofCoats.get(source);
+        return coats.get(source);
       });
-      node.material = Array.isArray(node.material) ? faded : faded[0];
+      meshes.push({node, original, faded: Array.isArray(original) ? faded : faded[0], caster: castsShadow && node.castShadow});
+      node.castShadow = false;
     });
+    return {
+      place(height, opacity) {
+        group.visible = opacity > 0;
+        group.position.y = base + distance * height;
+        for (const [original, coat] of coats) coat.opacity = original.opacity * opacity;
+        for (const {node, original, faded, caster} of meshes) {
+          node.material = opacity > 0 && opacity < 1 ? faded : original;
+          // A fading layer would otherwise still cast a fully opaque shadow.
+          // Rebuild the static shadow map only as a solid layer moves or lifts.
+          if (caster && (node.castShadow || opacity === 1)) renderer.shadowMap.needsUpdate = true;
+          node.castShadow = caster && opacity === 1;
+        }
+      },
+      dispose() {
+        for (const {node, original} of meshes) node.material = original;
+        for (const coat of coats.values()) coat.dispose();
+      }
+    };
+  }
+  const roofLift = liftingLayer(roof, span * .145, false);
+  const loftLift = liftingLayer(loft, span * .069, true);
+  const finalPolar = controls.getPolarAngle();
+  const finalAzimuth = controls.getAzimuthalAngle();
+  let reveal = !roof || reduce() ? 1 : 0;
+  let loftAmount = 0, loftTarget = 0, previousTime = null;
+  let guiding = reveal < 1;
+  if (roof) roof.visible = guiding;
+  function takeControl() { guiding = false; }
+
+  function animateLayers(dt) {
+    if (reveal < 1) {
+      reveal = reduce() ? 1 : Math.min(1, reveal + dt / 1550);
+      const lift = MathUtils.smootherstep(reveal, .08, .81);
+      const daylightIn = MathUtils.smoothstep(reveal, .23, .74);
+      roofLift.place(lift, 1 - daylightIn);
+      sky.intensity = 1.25 + .4 * daylightIn;
+      if (guiding) {
+        // Rise from a low three-quarter exterior into the furnished floor.
+        const remaining = 1 - MathUtils.smootherstep(reveal, 0, 1);
+        camera.position.setFromSphericalCoords(span * 2.6,
+          finalPolar + .21 * remaining, finalAzimuth + .28 * remaining).add(center);
+        camera.zoom = 1 - .1 * remaining;
+        camera.updateProjectionMatrix();
+      }
+    }
+    if (loftAmount === loftTarget) return;
+    const step = dt / 620;
+    loftAmount = reduce() ? loftTarget : MathUtils.clamp(loftTarget, loftAmount - step, loftAmount + step);
+    loftLift.place(1 - MathUtils.smootherstep(loftAmount, 0, 1), MathUtils.smoothstep(loftAmount, 0, .72));
   }
 
   const dialog = canvas.closest('dialog');
@@ -169,21 +267,16 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
       camera.right = halfHeight * aspect;
       camera.updateProjectionMatrix();
     }
-    if (!opened) {
-      if (liftTime !== null) liftElapsed += Math.min(time - liftTime, 90);
-      liftTime = time;
-      const p = reduce() ? 1 : Math.min(liftElapsed / 830, 1);
-      const eased = p * p * (3 - 2 * p);
-      roof.position.y = roofBase + span * .12 * eased;
-      for (const [original, coat] of roofCoats) coat.opacity = original.opacity * (1 - eased);
-      opened = p === 1;
-      roof.visible = !opened;
-    }
+    const dt = previousTime === null ? 0 : Math.min(time - previousTime, 90);
+    previousTime = time;
+    animateLayers(dt);
     controls.update();
     renderer.render(scene, camera);
-    if (!opened) schedule();
+    if (reveal < 1 || loftAmount !== loftTarget) schedule();
+    else previousTime = null;
   }
   function reset() {
+    takeControl();
     controls.enableDamping = false;
     controls.update();
     controls.reset();
@@ -191,6 +284,7 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
     schedule();
   }
   function turn(direction) {
+    takeControl();
     controls.rotateLeft(-Math.sign(direction) * Math.PI / 8);
     schedule();
   }
@@ -206,18 +300,18 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
       case 'Home': reset(); break;
       default: return;
     }
+    takeControl();
     event.preventDefault();
   }
   function setLoft(visible) {
-    if (!loft || loft.visible === visible) return;
-    loft.visible = visible;
-    renderer.shadowMap.needsUpdate = true;
+    if (!loft) return;
+    loftTarget = visible ? 1 : 0;
     schedule();
   }
   function setActive(next) {
     active = next;
     controls.enabled = next;
-    liftTime = null;
+    previousTime = null;
     if (next) schedule();
     else { cancelAnimationFrame(frame); frame = 0; }
   }
@@ -235,6 +329,7 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
 
   const observer = new ResizeObserver(schedule);
   observer.observe(canvas);
+  controls.addEventListener('start', takeControl);
   controls.addEventListener('change', schedule);
   canvas.addEventListener('keydown', keydown);
   canvas.addEventListener('webglcontextlost', contextLost);
@@ -247,6 +342,7 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
+    controls.removeEventListener('start', takeControl);
     controls.removeEventListener('change', schedule);
     controls.dispose();
     observer.disconnect();
@@ -255,8 +351,8 @@ export async function createCutaway({canvas, modelUrl, reducedMotion, onError}) 
     window.removeEventListener('resize', schedule);
     document.removeEventListener('visibilitychange', schedule);
     preference.removeEventListener('change', preferenceChanged);
-    // Roof clones may be the final users of their original material.
-    for (const original of roofCoats.keys()) original.dispose();
+    roofLift?.dispose();
+    loftLift?.dispose();
     releaseMeshes(scene);
     daylight.shadow.dispose();
     renderer.dispose();

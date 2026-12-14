@@ -15,6 +15,8 @@ import {installWalkingFlashlight} from './walking-flashlight.js';
 import {installTreeLights} from './tree-lights.js';
 import {installParty} from './party.js';
 import {installGrill} from './grill.js';
+import {doorDrag} from './door-drag.js';
+import {installBarnDoors} from './barn-doors.js';
 import {installEntryDoors} from './entry-doors.js';
 import {installWildlife} from './wildlife.js';
 import {activityControls} from './activity-controls.js';
@@ -78,8 +80,8 @@ const world = new THREE.Scene();
 const woodland=installWoodlandSound();
 const flashlightButton=element('flashlight');
 let flashlight,hallReflections,flashlightOn=false;
-let television,lighting,fires,firewood,woodSplit,ringCenter,grill,wildlife,entryDoors,treeLights,film,surfaces;
-let winterGear,sledHill,roomHotspots;
+let television,lighting,fires,firewood,woodSplit,ringCenter,grill,wildlife,entryDoors,barnDoors,treeLights,film,surfaces;
+let winterGear,sledHill,roomHotspots,slider,doorMoved=false;
 let renderer,worldActions,updateGrass,updateFallingLeaves,woodlandAir;
 let season,sceneWeather;
 let activeView='outside';
@@ -134,6 +136,7 @@ function clearPad() {
   nub.style.transform='';
 }
 function stopWalking() {
+  slider?.end();
   camera.position.y-=bob;bob=0;gait.reset();velocity.set(0,0);
   held.clear();
   if(stickPointer!==null && stick.hasPointerCapture(stickPointer))stick.releasePointerCapture(stickPointer);
@@ -176,7 +179,10 @@ function nextFrame(t) {
   camera.position.x=body.x;camera.position.z=body.z;
   const travel=Math.hypot(body.x-oldX,body.z-oldZ);
   tourInterface.walked(travel);
-  bob=gait.update(travel,dt,speed<1.1,left=>woodland.footstep(footSurface(),left),reducedMotion.matches);
+  bob=gait.update(travel,dt,speed<1.1,left=>{
+    woodland.footstep(footSurface(),left);
+    lighting?.snowpack.step(body,yaw,left);
+  },reducedMotion.matches);
   if(!travel && Math.abs(bob)<.0003)bob=0;
   camera.position.y=THREE.MathUtils.lerp(eyeHeight,wanted,1-Math.exp(-15*dt))+bob;
   render();
@@ -226,6 +232,7 @@ window.addEventListener('pointermove',e=>{
   if(stickPointer===e.pointerId)steer(e);
 },{capture:true,passive:true});
 function endPointer(e){
+  slider?.end(e.type!=='pointerup',e.pointerId);
   if(e.pointerId===stickPointer)clearPad();
   pointers.delete(e.pointerId);
 }
@@ -239,6 +246,7 @@ function endTouch(e){
   const touches=Array.from(e.touches);
   if(stickType==='touch' && !touches.some(t=>stick.contains(t.target)))clearPad();
   if(!touches.some(t=>t.target===canvas)){
+    slider?.end();
     for(const [id,p] of pointers)if(p.type==='touch')pointers.delete(id);
   }
 }
@@ -270,7 +278,7 @@ element('lock').addEventListener('click',async()=>{
     catch {element('look-gesture').textContent='Drag to look · Mouse capture unavailable';}
   }
 });
-document.addEventListener('pointerlockchange',()=>{held.clear();pointers.clear();updateLookControls();});
+document.addEventListener('pointerlockchange',()=>{slider?.end();held.clear();pointers.clear();updateLookControls();});
 document.addEventListener('mousemove',e=>{
   if(!walking() || document.pointerLockElement!==canvas) return;
   yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0022,-1.47,1.47);look();
@@ -356,11 +364,14 @@ canvas.addEventListener('pointerdown',event=>{
   if(!walking() || document.pointerLockElement===canvas || event.button!==0) return;
   if(event.pointerType!=='touch')canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType});
+  if(pointers.size===1)slider?.begin(event);
+  else slider?.end();
 });
 canvas.addEventListener('pointermove',event=>{
   const old=pointers.get(event.pointerId);
   if(!old) return;
   const next={x:event.clientX,y:event.clientY,type:old.type};
+  if(pointers.size===1 && slider?.move(event))return;
   if(pointers.size===1) {
     const speed=2*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2)/canvas.clientHeight;
     yaw+=(next.x-old.x)*speed;
@@ -375,7 +386,9 @@ canvas.addEventListener('pointermove',event=>{
   pointers.set(event.pointerId,next);
 });
 canvas.addEventListener('lostpointercapture',event=>{
-  if(!canvas.hasPointerCapture(event.pointerId))pointers.delete(event.pointerId);
+  if(!canvas.hasPointerCapture(event.pointerId)){
+    slider?.end(true,event.pointerId);pointers.delete(event.pointerId);
+  }
 });
 canvas.addEventListener('wheel',event=>{
   if(!walking()) return;
@@ -433,8 +446,10 @@ const party=installParty({
       yaw:round(seated?worldActions.seatHeading:yaw),...(seated?{seated:true,seat:worldActions.seatId}:{})};
   },
   joined({index,people}){
-    history.replaceState(null,'','#'+tourAreas.outside.slug+party.suffix);
-    changeView('outside');
+    // Preserve the entrance chosen on the website when joining the room.
+    const area=viewFromAddress();
+    history.replaceState(null,'','#'+tourAreas[area].slug+party.suffix);
+    changeView(area);
     if(!body)return;
     // Spread arrivals across the same grade, leaving a full stride between visitors.
     const origin=body,occupied=people.flatMap(p=>p.pose?[p.pose]:[]);
@@ -448,11 +463,12 @@ const party=installParty({
       if(spot && spot.label===origin.label && Math.abs(spot.y-origin.y)<.60 && candidates.every(s=>Math.hypot(s.x-x,s.z-z)>.8))candidates.push(spot);
     }
     if(!candidates.length)return;
-    const order=candidates.slice(index).concat(candidates.slice(0,index));
+    // Non-driveway starts have tighter clearances. Prefer the authored spot.
+    const order=area==='outside'?candidates.slice(index).concat(candidates.slice(0,index)):candidates;
     body=order.find(s=>occupied.every(p=>Math.hypot(s.x-p.x,s.z-p.z)>.83))??order[0];
     camera.position.set(body.x,body.y+body.eye,body.z);
     // Keep the cabin as the focal point from each available arrival spot.
-    const target=starts.outside.target;
+    const target=starts[area].target;
     const dx=target[0]-body.x,dz=target[2]-body.z;
     yaw=Math.atan2(-dx,-dz);
     pitch=Math.atan2(target[1]-camera.position.y,Math.hypot(dx,dz));
@@ -492,6 +508,7 @@ const waterNotes=installWaterNotes({
   resume(){if(sceneCanRender)schedule();}
 });
 const welcome=installWelcome({
+  arrival:viewFromAddress,
   pause:stopWalking,
   resume(){if(sceneCanRender) schedule();},
   invite:party.invite,offline:party.offline,enter:party.enter
@@ -523,15 +540,17 @@ function render(firstFrame=false){
   const animateTree=treeLights?.update(camera,activeView,seconds,canvas.height);
   const animateGuests=party.update(seconds);
   const animateDoors=entryDoors?.update(camera,walking(),seconds);
+  const animateBarnDoors=barnDoors?.update(seconds);
   const animateGrill=grill?.update(camera,activeView,seconds);
   const animateDeer=wildlife?.update(camera,activeView,seconds);
   worldActions?.update();
-  roomHotspots?.update();
+  roomHotspots?.update(doorMoved);
+  doorMoved=false;
   hallReflections?.update(camera,walking(),seconds,lighting?.daylight??1);
   const cinematic=film && walking();
   const adapting=cinematic?film.render(world,camera,lighting,outside,seconds):false;
   if(!cinematic)renderer.render(world,camera);
-  if(!document.hidden && (adapting || animateTV || animateShovel || animateSwings || animateSplitting || animateWood || animateFoliage || animateLeaves || animateGrass || animateAir || animateTree || animateGuests || animateDoors || animateFire || animateGrill || animateDeer || lighting?.animated))schedule();
+  if(!document.hidden && (adapting || animateTV || animateShovel || animateSwings || animateSplitting || animateWood || animateFoliage || animateLeaves || animateGrass || animateAir || animateTree || animateGuests || animateDoors || animateBarnDoors || animateFire || animateGrill || animateDeer || lighting?.animated))schedule();
 }
 function updateState(button,enabled) {button.setAttribute('aria-pressed',String(enabled));}
 element('reset').addEventListener('click',reset);
@@ -652,7 +671,12 @@ async function show() {
     },
     onContact:speed=>woodland.woodImpact(speed)
   });
-  walkSpace.dynamicBlocker=woodSplit.blocksStep;
+  barnDoors=installBarnDoors(gltf.scene,{
+    onTravel:woodland.rollDoor,
+    invalidateShadows:()=>{renderer.shadowMap.needsUpdate=true;doorMoved=true;},
+    reducedMotion,schedule,getBody:()=>body,neighbors:party.neighbors
+  });
+  walkSpace.dynamicBlocker=(x,z,y)=>woodSplit.blocksStep(x,z,y)||barnDoors.blocked(x,z,y);
   grill=installGrill(world,gltf.scene,activities.setGrill);
   television=installSmartTV(gltf.scene,schedule);
   sledHill=installSledHill(renderer,()=>{
@@ -661,7 +685,7 @@ async function show() {
   winterGear=garageGear(world,walkSpace,camera,{
     pack:()=>lighting?.snowpack,visit:sledHill.visit,schedule,reduced:reducedMotion
   });
-  worldActions=installWorldActions({television,winterGear,
+  worldActions=installWorldActions({barnDoors,television,winterGear,
     model:gltf.scene,canvas,camera,space:walkSpace,firewood,woodSplit,activities,sceneControls,
     getBody:()=>body,neighbors:party.neighbors,seatOccupied:party.seatOccupied,schedule,
     seat(next,heading){
@@ -673,6 +697,7 @@ async function show() {
       updateLookControls();look();
     }
   });
+  slider=doorDrag(canvas,camera,worldActions,barnDoors);
   roomHotspots=installRoomHotspots({canvas,camera,getBody:()=>body,visibleFromCamera:worldActions.visibleFromCamera,schedule});
   entryDoors=installEntryDoors(gltf.scene,()=>{renderer.shadowMap.needsUpdate=true;});
   for(const [key,area] of Object.entries(tourAreas)){

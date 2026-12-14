@@ -115,12 +115,28 @@ function swingSound(ctx){
   }
   return buffer;
 }
+// Short overlapping grains of rail rumble. The roller advances with the
+// actual panel, so pausing a drag never leaves a continuous loop running.
+function rollerGrain(ctx,variant){
+  const rate=22050,buffer=ctx.createBuffer(1,Math.round(rate*.15),rate);
+  const samples=buffer.getChannelData(0),rng=random(7021+variant*223);
+  let low=0,high=0;
+  for(let i=0;i<samples.length;i++){
+    const t=i/rate,noise=2*rng()-1;
+    low+=.028*(noise-low);high+=.15*(noise-high);
+    const envelope=Math.sin(Math.PI*i/(samples.length-1))**2;
+    const wheel=.13*Math.sin(tau*(103+variant*4)*t)+.025*Math.sin(tau*737*t);
+    samples[i]=((high-low)*.87+wheel)*envelope;
+  }
+  return buffer;
+}
 export function installWoodlandSound() {
   let audio=null,bus,muffle,pan,enabled=false,revision=0;
   let hour,sunDirection,weather='clear',day=1;
   const tracks={},right=new THREE.Vector3(),toward=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
   const last={},steps=new Map(),impacts=new Map();
   let stepNumber=0,impactNumber=0,swingBuffer;
+  const rollers=new WeakMap(),grains=[];
   function init(){
     const Context=globalThis.AudioContext||globalThis.webkitAudioContext;
     if(!Context)throw Error('Web Audio is unavailable.');
@@ -204,6 +220,28 @@ export function installWoodlandSound() {
     },
     strike(strength,outcome=strength>.6?'split':'glance',sectionArea){
       woodSound(outcome,.32+.57*THREE.MathUtils.clamp(strength,0,1),sectionArea);
+    },
+    rollDoor(door,travel,stop){
+      if(!enabled || audio?.state!=='running' || hidden())return;
+      const now=audio.currentTime;
+      let r=rollers.get(door);
+      if(!r){r={distance:0,time:-1,stop:-1,index:0};rollers.set(door,r);}
+      r.distance+=travel;
+      if(stop){
+        if(now-r.stop>.16)woodSound('landing',.18);
+        r.distance=0;r.stop=now;r.time=now;
+        return;
+      }
+      const dt=now-r.time;
+      if(r.distance<.04 || dt<.044)return;
+      const speed=THREE.MathUtils.clamp(r.distance/dt,.1,1.8);
+      const source=audio.createBufferSource(),gain=audio.createGain(),variant=r.index++%4;
+      source.buffer=grains[variant]??=rollerGrain(audio,variant);
+      source.playbackRate.value=.74+.21*speed;
+      gain.gain.value=.065+.061*speed;
+      source.connect(gain);gain.connect(bus);
+      source.onended=()=>{source.disconnect();gain.disconnect();};
+      source.start();r.time=now;r.distance=0;
     },
     woodImpact(speed){
       woodSound('landing',THREE.MathUtils.clamp((speed-.28)*.13,0,.46));

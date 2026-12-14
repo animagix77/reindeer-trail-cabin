@@ -24,7 +24,7 @@ landscape=texmat('Windows · illustrative view from the property','Window view -
 ochre=mat('Interior · soft warm plaster','#dfcfa9'); ceilingmat=mat('Interior · soft ivory vault','#f5f0e6')
 white=mat('Window frames · painted wood','#ebe5d4'); darkwood=mat('Loft exposed beams · walnut','#624331')
 curtainmat=mat('Drapery · olive twill','#647048'); brass=mat('Curtain hardware · aged brass','#483f30',.55)
-bedmat=mat('Loft mattress · canvas','#e8e0d0')
+bedmat=mat('Loft mattress · blue futon fabric','#365274')
 sky=mat('Daylight through rooflights','#d2e5ef')
 sky.node_tree.nodes.get('Principled BSDF').inputs['Emission Color'].default_value=(.76,.86,1,1)
 sky.node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value=1.1
@@ -281,9 +281,9 @@ def softblock(name,x0,x1,y0,y1,z0,z1,material,r):
 bedbase=loftdeck+.016
 loft_bed_bounds=(.52,5.52,13.38,19.91)
 softblock('Loft · floor mattress',*loft_bed_bounds,bedbase,bedbase+.155,bedmat,.056)
-exec(compile((work/'Loft bedding.py').read_text(),'Loft bedding.py','exec'),globals())
 furniture_lib={'__name__':'cabin_furniture'}
 exec(compile((work/'Cabin furniture.py').read_text(),'Cabin furniture.py','exec'),furniture_lib)
+exec(compile((work/'Loft bedding.py').read_text(),'Loft bedding.py','exec'),globals())
 def furnishing(kind,x,y,h,yaw,**opts):
     ob=furniture_lib['design_assets'](kind,point(x,y,h),174.6+yaw,**opts)
     for collection in list(ob.users_collection):collection.objects.unlink(ob)

@@ -404,6 +404,7 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
 #room-close:focus-visible{outline:2px solid var(--pine);outline-offset:-4px}
 @media(max-height:500px) and (min-width:550px){#room-ui{top:76px;bottom:94px}}
 %%MOBILE_STYLES%%
+#view[data-sliding]{cursor:grabbing!important}
 </style></head><body><main><canvas id="view" class="view" tabindex="0" aria-label="Walk the cabin and grounds. Drag to look around."></canvas><section id="status" aria-labelledby="load-title">
     <img id="load-photo" alt="" decoding="async">
     <div class="load-arrival"><p class="load-location cabin-eyebrow">%%CABIN_NAME%%&nbsp;· Smallwood,&nbsp;New&nbsp;York</p>
@@ -566,13 +567,13 @@ html.is-seated #tour-controls:is(:hover,:focus-within),html.is-seated .dock nav:
       <div class="load-info"><span data-load-detail></span><span data-load-eta></span></div>
       <button type="button" data-load-retry hidden>Try again</button>
     </div>
-      <p class="welcome-route">Your walk begins on the driveway at golden hour. Explore the rooms at your own pace, or follow the path around back to the swings.</p>
+      <p class="welcome-route">Choose a starting point and explore at your own pace.</p>
       <form id="welcome-form">
         <div id="welcome-identity" hidden>
           <label>Your name<input id="welcome-name" required maxlength="28" autocomplete="nickname" enterkeyhint="go" placeholder="Name or nickname" aria-describedby="welcome-note"></label>
           <label>Your hiker<select id="welcome-avatar"><option value="man">Man</option><option value="woman">Woman</option></select></label>
         </div>
-        <p id="welcome-note" hidden>Other visitors will see the name you choose.</p>
+        <p id="welcome-note" hidden>Enter a name to join other visitors, or explore on your own.</p>
         <p class="entry-status" id="welcome-feedback" role="status"></p>
         <button type="submit" id="welcome-start" class="cabin-action" disabled><span>Loading…</span></button>
         <button type="button" id="welcome-solo" hidden>Explore on my own</button>

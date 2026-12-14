@@ -832,8 +832,10 @@ def build_exterior_site():
         round_blocker('HardwoodTrunk%02d'%i,root,rad,rad,2.75)
     # Keep a walking lane along the cabin wall. The opposite rail holds the
     # woven settee, rectangular table, armchair and portable black stove.
-    wicker=mapped('Outdoor wicker · woven taupe','Wicker weave.jpg')
+    wicker=deck_wicker()
     cushion=mat('Patio cushion · oatmeal','#b2aa94')
+    linen=mat('Patio backrests · tufted linen','#c2b39c')
+    linen_shades=[]
     navy=mat('Patio pillow · midnight blue','#3a495a')
     stove=mat('Portable patio stove · cast iron','#393b37',.28,.53)
     cable=mat('Soft black cord','#3a3930')
@@ -861,6 +863,14 @@ def build_exterior_site():
             if across_end:
                 a,b,c,d=cx-(d-cy),cx-(c-cy),cy+(a-cx),cy+(b-cx)
             softbox(material,a,b,c,d,lo,hi,radius)
+        def pillow(material,x,y,width,height,depth,tilt,tufted=False):
+            def center(dx,dy,z):
+                px,py = x+dx,y+dy
+                if across_end:
+                    px,py = cx-(py-cy),cy+(px-cx)
+                return pos(px,py,dp+z)
+            porch_pillow(material,push,center,width,.461,height,depth,tufted,tilt,
+                         linen_shades if material==linen else None)
         for xx in (x0+.23,x1-.23):
             for yy in (y0+.23,y1-.23):
                 piece(stove,xx-.12,xx+.12,yy-.12,yy+.12,dp+.011,dp+.18,.08)
@@ -872,21 +882,24 @@ def build_exterior_site():
         for j in range(count):
             a=x0+.33+j*span
             piece(cushion,a+.025,a+span-.025,y0+.06,y1-.32,dp+.34,dp+.47,.17)
-            piece(cushion,a+.05,a+span-.05,y1-.58,y1-.29,dp+.45,dp+.77,.14)
+            pillow(linen,a+span/2,y1-.66,span-.024,.363+.03*(j%2),.329,.012*(-1)**j,count>1)
         if across_end:
-            piece(navy,cx-.62,cx+.62,y1-.72,y1-.45,dp+.48,dp+.80,.14)
+            pillow(navy,cx,y1-1.14,1.18,.323,.225,.033)
             blocker(label,pos(cx,cy+(x0-cx)+.13,dp),pos(cx,cy+(x1-cx)-.13,dp),(y1-y0)*ft,.83)
         else:
+            if count > 1:
+                pillow(navy,x0+.927,y1-1.14,1.14,.305,.228,-.031)
+                pillow(navy,x1-.861,y1-1.16,1.06,.312,.223,.033)
             blocker(label,pos(x0+.13,cy,dp),pos(x1-.13,cy,dp),(y1-y0)*ft,.83)
     wicker_seat('DeckSettee',26.4,33.35,33.32,35.43,3)
     wicker_seat('DeckArmchair',34.95,37.4,33.02,35.44,1)
     # IMG_3970 and gallery 016 show a second chair across the far, stove end.
     wicker_seat('DeckArmchairStoveEnd',24.18,26.62,30.65,33.07,1,across_end=True)
-    softbox(navy,26.68,27.9,34.45,34.77,dp+.46,dp+.80,.13)
-    softbox(navy,31.92,32.96,34.39,34.70,dp+.46,dp+.79,.13)
     for xx in (27.78,32.72):
         softbox(wicker,xx,xx+.24,30.8,32.56,dp+.015,dp+.65,.07)
     softbox(wicker,27.64,33.06,30.65,32.7,dp+.645,dp+.71,.09)
+    deck_table_inlay(porch_wood)
+    porch_lantern(tube,prism)
     blocker('DeckDiningTable',pos(27.78,31.65,dp),pos(32.88,31.65,dp),.66,.71)
     sx,sy=24.35,34.1
     stove_rust=mat('Patio stove · weathered cast iron','#665040',.30,.72)
@@ -943,6 +956,17 @@ def build_exterior_site():
     for left,right in zip(post_x,post_x[1:]):
         # Under the eave, then in deep separate scallops on the outside rail.
         festoon(pos(left,35.84,dp+2.065),pos(right,35.84,dp+2.065),.09,.65)
+        # Warm, low-output bounce at the four photographed eave lamps per
+        # span for Cycles. The web viewer illuminates the same cable at runtime.
+        for i in range(4):
+            t=(i+.5)/4
+            lamp_data=bpy.data.lights.new('Porch · festoon spill','POINT')
+            lamp_data.energy=4.5
+            lamp_data.color=(1,.51,.20)
+            lamp_data.shadow_soft_size=.065
+            light=bpy.data.objects.new('Porch · eave bulb glow',lamp_data)
+            fixtures.objects.link(light)
+            light.location=pos(left+t*(right-left),35.84,dp+2.065-.082-.36*t*(1-t))
         festoon(pos(left,35.89,dp+.919),pos(right,35.89,dp+.919),.39,.72)
     # The branch at the flue-side post drops visibly from fascia to guardrail.
     festoon(pos(post_x[0],35.87,dp+2.065),pos(post_x[0],35.89,dp+.919),0,.73)
@@ -1084,14 +1108,27 @@ def build_exterior_site():
             ob['basis']='Crown locations and heights inferred from 2018 lidar; stem positions and branches approximate.'
         else:
             ob=mesh('Exterior details · '+m.name,vs,faces,m,site_group)
-            if m in (wicker,ties,entry_wood,cap_stone):
+            if m in (linen,navy):
+                for face in ob.data.polygons:
+                    face.use_smooth=True
+            if m==linen:
+                # Keep the ambient occlusion in the tied fabric on export.
+                color=m.node_tree.nodes.new('ShaderNodeVertexColor')
+                color.layer_name='Tuft shadows'
+                m.node_tree.links.new(color.outputs['Color'],m.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
+                layer=ob.data.color_attributes.new(name=color.layer_name,type='BYTE_COLOR',domain='POINT')
+                for entry,shade in zip(layer.data,linen_shades):
+                    entry.color=tuple(channel*shade for channel in linen.diffuse_color[:3])+(1.,)
+            if m==wicker:
+                deck_wicker_uv(ob)
+            if m in (ties,entry_wood,cap_stone):
                 uv=ob.data.uv_layers.new(name='Exterior materials')
                 for face in ob.data.polygons:
                     axis=max(range(3),key=lambda i:abs(face.normal[i]))
                     for li in face.loop_indices:
                         vv=ob.data.vertices[ob.data.loops[li].vertex_index].co
                         a,b=((vv.y,vv.z) if axis==0 else (vv.x,vv.z) if axis==1 else (vv.x,vv.y))
-                        uv.data[li].uv=(a*7,b*7) if m==wicker else (a*4,b*4) if m==cap_stone else (a*.64,b*2.4)
+                        uv.data[li].uv=(a*4,b*4) if m==cap_stone else (a*.64,b*2.4)
     flora=mesh('Deciduous tree crowns · illustrative warm-season leaves',cards,cardfaces,leaves,site_group)
     uv=flora.data.uv_layers.new(name='Photometric leaf sprays')
     for i,lp in enumerate(flora.data.loops):uv.data[i].uv=carduv[lp.vertex_index]

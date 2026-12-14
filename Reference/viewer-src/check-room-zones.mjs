@@ -19,7 +19,7 @@ export function checkRoomZones(walks, at) {
     frontBedroom: [36.95, 2.25],
     primary: [19.75, 6.13],
     bunk: [3.55, 12.4],
-    mainBath: [26.55, 9.14],
+    mainBath: [25.63, 9.14],
     living: [19.9, 19.56],
     dining: [25.35, 20.16],
     kitchen: [36.5, 16.78],
@@ -49,8 +49,8 @@ export function checkRoomZones(walks, at) {
   for (const [id, spot] of [
     ['living', [3.55, 16.6]], ['bunk', [3.55, 14.35]],
     ['entry', [31, 4.3]], ['frontBedroom', [33.72, 4.3]],
-    ['mainBath', [26.55, 9.14]], ['dining', [26.55, 12.0]],
-    ['primary', [22.28, 12.75]], ['dining', [24.70, 12.75]],
+    ['mainBath', [25.63, 9.14]], ['dining', [25.63, 12.0]],
+    ['primary', [19.65, 12.75]], ['dining', [22.28, 12.75]], ['dining', [24.70, 12.75]],
     ['living', [7.85, 19.55]], ['loft', [7.85, 19.55, 2.21]],
     ['garage', [7.85, 19.55, lower]],
     ['basementLaundry', [29.1, 23.1, lower]], ['halfBath', [32.2, 23.1, lower]]

@@ -557,7 +557,7 @@ export function installFirewood(scene,model,space,camera,fires,onChange=()=>{},o
           message='That throw went beyond the grounds. The '+f.label+' is back in your hand.';
         }else if(Math.hypot(p.x-ring.x,p.z-ring.z)<ringRadius && p.y>=ring.y-.12 && p.y<ring.y+.52){
           if(!f.fromBlock)scene.remove(f.mesh);
-          fires.addFuel(f.kind);
+          fires.addFuel(f.kind,p);
           const slot=Math.ceil(fires.fuelSnapshot()[f.kind]/fuelDuration[f.kind])-1;
           const replaced=restPoses[f.kind][slot];
           restPoses[f.kind][slot]={mesh:f.fromBlock?f.mesh:null,collider:f.mesh,scale:f.mesh.scale.x};

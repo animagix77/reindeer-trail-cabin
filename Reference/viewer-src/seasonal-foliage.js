@@ -1,4 +1,4 @@
-import {Source} from 'three';
+import {TextureSource} from 'three';
 
 // The distant hardwood atlas has three crowns. Fill in the limbs hidden by its
 // summer foliage so the same trees have continuous silhouettes after leaf drop.
@@ -74,7 +74,7 @@ export function seasonalLeafCover(material,distant){
       }
       // Cloning preserves glTF orientation, wrapping, sampler and sRGB handling.
       const texture=original.clone();
-      texture.source=new Source(canvas);
+      texture.source=new TextureSource(canvas);
       material.map=texture;
     }
     const threshold=level/32*255;

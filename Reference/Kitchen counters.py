@@ -6,9 +6,9 @@ def fit_kitchen():
     from math import cos, pi, sin, tau
     from mathutils import Matrix
     quartz=material('Kitchen worktops · warm white','#eee9de',0.04,.29)
-    paint=material('Kitchen Shaker cabinets · espresso','#443a31',0,.56)
+    paint=material('Kitchen Shaker cabinets · espresso','#332d2a',0,.56)
     dark=material('Recessed toe kick','#292623')
-    inset=material('Recessed cabinet panels','#392f28',0,.60)
+    inset=material('Recessed cabinet panels','#292424',0,.60)
     shelves=material('Maple shelves and island planks','#ae8a64',0,.66)
     enamel=material('Counter microwave · robin egg blue','#81c0c5',.15,.30)
     creamware=material('Stoneware · ivory','#e8ddc5',.02,.27)
@@ -211,11 +211,32 @@ def fit_kitchen():
     cyl(appliances,39.98,17.53,1.139,1.151,.009,shelves,12)
     tea_towel=material('Oven towel · oat plaid','#e4c4a4',0,.94)
     plaid=material('Oven towel · copper stripe','#a26b54',0,.93)
-    bx(appliances,38.08,38.20,18.45,19.05,.439,.760,tea_towel)
-    for yy in (18.51,18.57,18.82,18.88):
-        bx(appliances,38.074,38.08,yy,yy+.018,.442,.753,plaid)
-    for hh in (.453,.473,.555,.64):
-        bx(appliances,38.068,38.074,18.453,19.047,hh,hh+.006,plaid)
+    # The checked cloth folds over the round oven pull. Curve both hems
+    # with the same flutes as the fabric so the print never floats off it.
+    profile=[(-.023,.747-.307*i/18) for i in range(18,0,-1)]
+    profile += [(-.023*cos(pi*i/10),.747+.023*sin(pi*i/10)) for i in range(11)]
+    profile += [(.023,.747-.257*i/15) for i in range(1,16)]
+    rows=[]
+    for dx,z in profile:
+        hem=max(0,(.747-z)/.307)
+        row=[]
+        for i in range(23):
+            u=i/22
+            wave=.007*cos(6*pi*u+.3)+.003*sin(12*pi*u)
+            row.append(appliances.vert((38.2*ft+dx+hem*(wave-.011),
+                          18.75*ft+(u-.5)*(.192-.012*hem),z+hem*hem*.005*sin(5*pi*u))))
+        rows.append(row)
+    for j,(first,second) in enumerate(zip(rows,rows[1:])):
+        for i in range(22):
+            shade=plaid if i%6 in (1,3) or j%6 in (1,3) else tea_towel
+            appliances.face([first[i],second[i],second[i+1],first[i+1]],shade)
+    # A small pump bottle and a folded sponge sit behind the sink bowl.
+    amber=material('Sink · amber pump glass','#ac6427',.07,.22)
+    cyl(appliances,40.41,16.69,.915,1.016,.032,amber,16,.028)
+    cyl(appliances,40.41,16.69,1.016,1.037,.028,amber,16,.012)
+    cyl(appliances,40.41,16.69,1.037,1.076,.010,creamware,12)
+    line(appliances,(40.41,16.69,1.074),(40.25,16.69,1.065),.005,creamware)
+    bx(appliances,40.19,40.47,15.09,15.43,.915,.940,pine,5)
     finish(appliances)
     collider('kitchen_window_counters',38.36,40.87,12.55,25.78,0,.94)
     collider('kitchen_fridge',37.93,40.77,23.13,25.78,0,2.11)
@@ -261,20 +282,50 @@ def fit_kitchen():
         for xx in (35.14,38.93):
             bx(station,xx-.056,xx+.056,12.60,12.72,z-.174,z,rail)
             line(station,(xx,12.67,z-.15),(xx,13.24,z-.015),.010,rail)
+    # The two open shelves in kitchen-counter and kitchen-shelves.
+    # Revolve the rims and feet around a hollow interior instead of using
+    # capped cylinders. Stand the three illustrated mugs lip-down.
+    cobalt=material('Shelf · deep blue glaze','#20527a',0,.21)
+    squash=material('Shelf · persimmon glaze','#d96826',0,.3)
+    def pottery(x,z,profile,col,segments=16):
+        rings=[]
+        for r,h in profile:
+            rings.append([station.vert((x*ft+r*cos(tau*k/segments),13.05*ft+r*sin(tau*k/segments),z+h))
+                          for k in range(segments)])
+        station.face(rings[0][::-1],col)
+        for lo,hi in zip(rings,rings[1:]):
+            for i in range(segments):
+                j=(i+1)%segments
+                station.face([lo[i],lo[j],hi[j],hi[i]],col)
+        station.face(rings[-1],col)
+    def cup(x,col,inverted=False):
+        profile=[(.026,0),(.031,.006),(.040,.079),(.038,.084),(.035,.082),(.027,.012)]
+        if inverted:profile=[(r,.084-h) for r,h in reversed(profile)]
+        pottery(x,1.404,profile,col)
+        handle=[(x-(.030+.027*sin(pi*i/8))/ft,13.05,1.446+.024*cos(pi*i/8)) for i in range(9)]
+        for start,end in zip(handle,handle[1:]):line(station,start,end,.0048,col,6)
+        if inverted:
+            cyl(station,x,13.166,1.428,1.463,.004,squash,8,.011)
+            line(station,(x,13.161,1.46),(x+.026,13.158,1.471),.0028,pine)
     for j in range(6):
-        cyl(station,37.52,13.02,1.407+j*.008,1.414+j*.008,.104,pine,28)
-    def mug(x,z,col):
-        cyl(station,x,13.05,z,z+.076,.034,col,16,.039)
-        cyl(station,x,13.05,z+.076,z+.079,.031,sinkgrey,16)
-        for a,b in [((x+.078,13.05,z+.059),(x+.177,13.05,z+.060)),
-                    ((x+.177,13.05,z+.060),(x+.177,13.05,z+.025)),
-                    ((x+.177,13.05,z+.025),(x+.078,13.05,z+.023))]:
-            line(station,a,b,.0065,col,7)
-    for xx in (34.89,35.23,35.57,36.0,36.42):mug(xx,1.406,creamware)
-    for xx in (38.32,38.69,39.06,39.43):mug(xx,1.406,silver)
-    for j,xx in enumerate((34.95,35.42,36.02,37.03,37.58,38.19,38.87,39.30)):
-        h=1.77+(.10,.07,.176,.11)[j%4]
-        cyl(station,xx,13.03,1.765,h,.058,[creamware,pine,cranberry][j%3],20,.073)
+        pottery(37.52,1.404+j*.009,[(.065,0),(.103,.012),(.103,.017),(.064,.005)],cobalt,24)
+    for j in range(2):
+        pottery(37.52,1.462+j*.019,[(.043,0),(.063,.024),(.066,.067),(.061,.067),(.038,.006)],pine)
+    for xx in (34.86,35.26,35.66):cup(xx,creamware,True)
+    for xx,col in zip((38.36,38.72,39.08,39.44),(creamware,cobalt,blackglass,silver)):cup(xx,col)
+    cyl(station,38.03,13.06,1.404,1.532,.037,patina,16)
+    cyl(station,38.03,13.06,1.532,1.565,.037,patina,16,.012)
+    cyl(station,38.03,13.06,1.565,1.596,.012,rail,10)
+    for i,col in enumerate((cranberry,cobalt,squash,cranberry)):
+        pottery(35.87,1.765+.016*i,[(.042,0),(.065,.071),(.059,.073),(.038,.006)],col)
+        pottery(36.38,1.765+.027*i,[(.031,0),(.045,.110),(.041,.110),(.027,.006)],col)
+    pottery(35.29,1.765,[(.067,0),(.103,.058),(.108,.132),(.072,.189),(.078,.198),(.068,.198),(.060,.016)],creamware,24)
+    pottery(37.53,1.765,[(.057,0),(.081,.044),(.070,.104),(.044,.127),(.060,.175),(.053,.175),(.045,.012)],cranberry,20)
+    for j in range(3):
+        pottery(39.14,1.765+.017*j,[(.073,0),(.107,.015),(.107,.019),(.073,.005)],(pine,cranberry,cobalt)[j],22)
+    for x,h,col in ((37,.14,cobalt),(37.2,.17,amber),(38.16,.079,paper),(38.47,.11,shelves)):
+        cyl(station,x,13.05,1.765,1.765+h,.029,col)
+        cyl(station,x,13.05,1.765+h,1.777+h,.030,creamware)
     finish(station)
     # Face the pine planks in the direction of the actual gable across both windows.
     def mapped_material(name,file,rough,alpha=1):

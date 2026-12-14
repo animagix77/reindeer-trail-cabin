@@ -20,7 +20,7 @@ function woodlandPalette(model){
   const uniforms={
     woodDay:{value:0},woodSun:{value:new THREE.Vector3()},woodLight:{value:new THREE.Color()},
     woodRidge:{value:new THREE.Color()},woodSkyline:{value:new THREE.Color()},
-    woodSeason:{value:new THREE.Vector3()}
+    woodSeason:{value:new THREE.Vector3()},woodHaze:{value:0}
   };
   const done=new Set(),leafCover=[];
   model.traverse(obj=>{
@@ -36,7 +36,7 @@ function woodlandPalette(model){
       material.onBeforeCompile=(shader,renderer)=>{
         previous.call(material,shader,renderer);Object.assign(shader.uniforms,uniforms);
         shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
-          '#include <common>\nuniform float woodDay; uniform vec3 woodSun, woodLight, woodRidge, woodSkyline, woodSeason;');
+          '#include <common>\nuniform float woodDay, woodHaze; uniform vec3 woodSun, woodLight, woodRidge, woodSkyline, woodSeason;');
         if(canopy){
           // The pigment varies in world space. Camera turns, time, and wind
           // can change the light without changing which stand is maple-gold.
@@ -103,6 +103,15 @@ function woodlandPalette(model){
             ${canopy?'ridge=mix(ridge,vec3(.25,.19,.12),.35*woodSeason.y*leaf);':''}
             woods=mix(woods,ridge*(.56+.46*ink),.69*smoothstep(17.,40.,woodsDepth));
             woods=mix(woods,woodSkyline*(.75+.27*ink),.84*smoothstep(46.,96.,woodsDepth));
+            // Low sun catches the air in the hollows between stands. Sample
+            // the midpoint along the sight line so the haze thins overhead.
+            vec3 woodRay=-vViewPosition*mat3(viewMatrix);
+            float hollow=1.-smoothstep(1.,9.,cameraPosition.y+.5*woodRay.y);
+            float westLight=max(0.,dot(woodRay,woodSun)/max(.001,woodsDepth));
+            float glare=westLight*westLight*westLight*westLight;
+            vec3 mist=mix(vec3(.22,.29,.35),vec3(.94,.45,.15),glare);
+            float mistWeight=woodHaze*hollow*smoothstep(8.,32.,woodsDepth)*(.12+.20*glare);
+            woods=mix(woods,mist,mistWeight);
             outgoingLight=mix(outgoingLight,woods,woodDay);
             #include <opaque_fragment>`);
       };
@@ -116,6 +125,7 @@ function woodlandPalette(model){
       for(const apply of leafCover)apply(season);
     }
     const warmth=a.golden*(1-a.clouds);
+    uniforms.woodHaze.value=warmth;
     uniforms.woodSun.value.copy(a.direction);
     uniforms.woodLight.value.set('#b0bd72').lerp(new THREE.Color('#e39b45'),warmth);
     uniforms.woodRidge.value.set('#417a80').lerp(new THREE.Color('#436675'),warmth);
@@ -182,6 +192,57 @@ function yardReflection(model,renderer,point,season) {
 }
 
 // The room environment supplies close indoor reflections, with a separate outdoor probe.
+// Bake one shadow field from the feet of the fixed furnishings before static
+// batching merges them. Only the two photographed board finishes sample it.
+function floorContacts(model){
+  const width=1024,height=768,scale=64;
+  const field=new Uint8Array(width*height).fill(255);
+  const p=new THREE.Vector3();
+  function imprint(x,z,rx,rz,opacity){
+    const cx=(x+10)*scale,cy=(z+10)*scale;
+    rx*=scale;rz*=scale;
+    for(let j=Math.max(0,Math.floor(cy-rz));j<Math.min(height,cy+rz);j++){
+      for(let i=Math.max(0,Math.floor(cx-rx));i<Math.min(width,cx+rx);i++){
+        const falloff=1-((i+.5-cx)/rx)**2-((j+.5-cy)/rz)**2;
+        if(falloff>0)field[j*width+i]*=1-opacity*falloff*falloff;
+      }
+    }
+  }
+  model.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    const name=mesh.parent.name+' '+mesh.name;
+    if(!/Dining_\|_(?:aisle|left|right|table)|Bunk_bedside|Front_bedroom_\|_(?:drawer_stand|full_bed)|Main_bedroom_\|_(?:bedside|weathered_plank)|Cabin_\|_(?:Coffee_table|End_table|Sofa|Dark_media)|Kitchen_\|_walnut_island/i.test(name))return;
+    if(/Master door/.test(mesh.material.name))return;
+    const pos=mesh.geometry.attributes.position,feet=[];
+    for(let i=0;i<pos.count;i++){
+      p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+      if(p.y<2.884||p.y>2.908)continue;
+      let foot=feet.find(f=>(f.x-p.x)**2+(f.z-p.z)**2<.15**2);
+      if(!foot){foot={x:p.x,z:p.z,n:0};feet.push(foot);}
+      foot.n++;
+      foot.x+=(p.x-foot.x)/foot.n;foot.z+=(p.z-foot.z)/foot.n;
+    }
+    for(const {x,z} of feet){
+      imprint(x,z,.19,.19,.29);
+      imprint(x,z,.077,.077,.63);
+    }
+    // A broad penumbra under the seat or table joins the sharper foot marks.
+    // Paired stools and bedside tables share a mesh but have separate shadows.
+    while(feet.length){
+      const seed=feet.shift();
+      feet.sort((a,b)=>(a.x-seed.x)**2+(a.z-seed.z)**2-(b.x-seed.x)**2-(b.z-seed.z)**2);
+      const group=[seed,...feet.splice(0,3)];
+      const box=new THREE.Box2().setFromPoints(group.map(f=>new THREE.Vector2(f.x,f.z)));
+      const center=box.getCenter(new THREE.Vector2()),size=box.getSize(new THREE.Vector2());
+      imprint(center.x,center.y,.24+.8*size.x,.24+.8*size.y,.38);
+    }
+  });
+  const map=new THREE.DataTexture(field,width,height,THREE.RedFormat);
+  map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;map.needsUpdate=true;
+  return map;
+}
+
 export function installTourLighting(scene,renderer,model,arrival,walkSpace,reducedMotion) {
   const textureGenerator=new THREE.PMREMGenerator(renderer);
   const studio=new RoomEnvironment();
@@ -196,9 +257,11 @@ export function installTourLighting(scene,renderer,model,arrival,walkSpace,reduc
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
-  const sky=createSky(scene);
-  const stars=installNightSky(scene);
-  const weatherFX=installWeather(scene,model,walkSpace);
+  const cloudDrift={value:new THREE.Vector2()};
+  let lastSkyTime=null;
+  const sky=createSky(scene,cloudDrift);
+  const stars=installNightSky(scene,cloudDrift,reducedMotion);
+  const weatherFX=installWeather(scene,model,walkSpace,reducedMotion);
   const setWoodlandPalette=woodlandPalette(model);
   const air=new THREE.FogExp2(0xd9e4e7,.0022);
   const hemisphere=new THREE.HemisphereLight(0xfff6e8,0xb3a28f,.91);
@@ -214,6 +277,7 @@ export function installTourLighting(scene,renderer,model,arrival,walkSpace,reduc
   sun.shadow.normalBias=.023;sun.shadow.bias=-.00017;
   scene.add(sun,sun.target);
   const daylightMaterials=new Map(),lampMaterials=new Map(),pathLenses=new Set();
+  const contacts=floorContacts(model);
   const hiddenGeometry=/^(Walk(?:Surface|Block|Spawn)|Canopy|Backdrop)/i;
   model.traverse(obj=>{
     if(!obj.isMesh)return;
@@ -230,7 +294,16 @@ export function installTourLighting(scene,renderer,model,arrival,walkSpace,reduc
         };
       }
       if(/Backdrop_Hardwood cutouts|Daylight through rooflights|Kitchen fabric/i.test(mat.name))daylightMaterials.set(mat,mat.emissiveIntensity);
-      if(/Warm opal shade|Frosted sconce shade|amber wire filaments|String bulbs|warm milk.glass shades/i.test(mat.name))lampMaterials.set(mat,mat.emissiveIntensity);
+      if(/warm milk.glass shades/i.test(mat.name)){
+        // Keep the local point light from bleaching the bell-shaped diffusers.
+        lampMaterials.set(mat,.52);
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+            vec3 glassLight=max(outgoingLight-totalEmissiveRadiance,vec3(0.));
+            outgoingLight=totalEmissiveRadiance+glassLight/(1.+.85*glassLight);
+            #include <opaque_fragment>`);
+        };
+      }else if(/Warm opal shade|Frosted sconce shade|amber wire filaments|String bulbs/i.test(mat.name))lampMaterials.set(mat,mat.emissiveIntensity);
       if(mat.name==='Path lights · frosted lens'){
         mat.emissive.setHex(0xffda9e);pathLenses.add(mat);
       }
@@ -247,7 +320,7 @@ export function installTourLighting(scene,renderer,model,arrival,walkSpace,reduc
   const zones=[
     [10,26,2.25,0xffedd5,12,5.2],[4,16,3.12,0xffdfba,4,2.6],
     [25.3,25.2,1.69,0xfff0dc,8,4.5],
-    [32.82,18.40,1.83,0xffe4bc,10,4.7],[32.82,21.70,1.83,0xffe4bc,10,4.7],
+    [33.53,18.40,1.75,0xffe4bc,3.5,4.3],[33.53,21.70,1.75,0xffe4bc,3.5,4.3],
     [36.5,7.9,1.91,0xffe2ba,9,3.8],[5,7,1.89,0xffedcf,10,3.5],
     [16,7,1.92,0xffe7c8,10,3.5],[26.25,5.65,2.02,0xffedda,6,2.7],
     [30,2.8,1.96,0xffe2b8,8,3],[30,32,2.0,0xffd5a2,6,3.4]
@@ -282,6 +355,24 @@ export function installTourLighting(scene,renderer,model,arrival,walkSpace,reduc
   }
   function captureExterior(){
     if(yard)return;
+    // The varnish pass replaces these materials, so extend the finished shader.
+    const floors=new Set();
+    model.traverse(o=>{
+      if(o.isMesh&&/^(Floor · photograph of clear-finished|Living · gray boards)/.test(o.material.name))floors.add(o.material);
+    });
+    for(const m of floors){
+      const previous=m.onBeforeCompile,key=m.customProgramCacheKey();
+      m.onBeforeCompile=(shader,r)=>{
+        previous.call(m,shader,r);
+        shader.uniforms.floorContacts={value:contacts};
+        shader.fragmentShader='uniform sampler2D floorContacts;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          vec3 boardPoint=cameraPosition-vViewPosition*mat3(viewMatrix);
+          outgoingLight*=texture2D(floorContacts,(boardPoint.xz+10.)/vec2(16.,12.)).r;
+          #include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey=()=>key+'|floor-contacts';
+      m.needsUpdate=true;
+    }
     yard=yardReflection(model,renderer,fromPlan(34.9,39.2,.70),season);
     for(const m of yard.reflectors){
       m.envMap=yard.target.texture;
@@ -357,6 +448,15 @@ export function installTourLighting(scene,renderer,model,arrival,walkSpace,reduc
     update(eye,mode,seconds=performance.now()/1000,camera,outdoors=false,floor=''){
       const walking=mode!=='property';
       if((walking && outdoors)!==outdoor){outdoor=walking && outdoors;applyEnvironment();}
+      // The sky and the star mask share a wind offset. Advance only on
+      // rendered frames, and never jump ahead after a paused tab or menu.
+      if(walking && !reducedMotion?.matches && lastSkyTime!==null){
+        const dt=THREE.MathUtils.clamp(seconds-lastSkyTime,0,.25);
+        const travel=dt*(weather==='rain'?.048:weather==='clear'?.014:.028);
+        cloudDrift.value.x+=travel;
+        cloudDrift.value.y+=.33*travel;
+      }
+      lastSkyTime=seconds;
       sky.place(eye,walking);
       cafeLightsMoving=cafeLights.update(walking,renderer.domElement.height,camera,seconds,outdoors);
       if(camera)stars.update(camera,mode,seconds,renderer.getPixelRatio(),outdoors);

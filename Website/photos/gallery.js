@@ -1,7 +1,7 @@
 window.cabinPhotoGallery = [
   {"src": "photos/living-room.webp", "title": "The living room", "alt": "Daylight fills the seating area beneath the open timber loft.", "width": 1440, "height": 964},
-  {"src": "photos/cabin-in-autumn.webp", "title": "The cabin in autumn", "alt": "The dark-sided cabin and front steps sit among golden trees and broad mossy boulders.", "width": 2240, "height": 1494, "note": "Seasonal illustration. Foliage varies by date."},
   {"src": "photos/kitchen.webp", "title": "The kitchen", "alt": "A dark island stands on pine floorboards beneath hanging lights, with the range beyond.", "width": 1080, "height": 1440},
+  {"src": "photos/cabin-in-autumn.webp", "title": "The cabin in autumn", "alt": "The dark-sided cabin and front steps sit among golden trees and broad mossy boulders.", "width": 2240, "height": 1494, "note": "Seasonal illustration. Foliage varies by date."},
   {"src": "photos/dining-nook.webp", "title": "The dining nook", "alt": "A tall table in plaid sits between a window and the glazed deck door.", "width": 1440, "height": 960},
   {"src": "photos/queen-bedroom.webp", "title": "Queen bedroom", "alt": "A wood headboard frames colorful cabin bedding beside a sliding barn door.", "width": 1440, "height": 962},
   {"src": "photos/red-bedroom.webp", "title": "Red-quilt bedroom", "alt": "A red quilt, plaid throw and wooden nightstand fill the smaller bedroom.", "width": 1200, "height": 802},

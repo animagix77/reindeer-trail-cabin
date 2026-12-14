@@ -64,9 +64,9 @@ function starField(uniforms) {
   const field=new THREE.Points(geometry,material);field.name='Hipparcos stars over Smallwood';
   field.frustumCulled=false;field.renderOrder=-98;return field;
 }
-export function installNightSky(scene){
+export function installNightSky(scene,cloudDrift={value:new THREE.Vector2()},reducedMotion){
   const group=new THREE.Group();group.name='Night sky';group.visible=false;scene.add(group);
-  const uniforms={sidereal:{value:new THREE.Vector2()},clouds:{value:0},night:{value:0},
+  const uniforms={cloudDrift,sidereal:{value:new THREE.Vector2()},clouds:{value:0},night:{value:0},
     pixelRatio:{value:1},time:{value:0}};
   group.add(starField(uniforms));
   const count=54,positions=new Float32Array(count*3),fades=new Float32Array(count);
@@ -76,7 +76,11 @@ export function installNightSky(scene){
   geo.setAttribute('glow',new THREE.BufferAttribute(fades,1));
   const meteor=new THREE.Points(geo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,
     blending:THREE.AdditiveBlending,uniforms,vertexShader:`attribute float glow;varying float g;
-      uniform float pixelRatio;void main(){g=glow;gl_PointSize=pixelRatio*(1.1+1.85*glow);
+      uniform float pixelRatio,clouds;
+      ${cloudField}
+      void main(){
+        g=glow*cloudTransmission(normalize(position),clouds);
+        gl_PointSize=pixelRatio*(1.1+1.85*glow);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying float g;uniform float night;void main(){vec2 p=gl_PointCoord*2.-1.;
       float a=max(0.,1.-dot(p,p));gl_FragColor=vec4(mix(vec3(.62,.77,1.),vec3(1.,.93,.75),g),night*g*a*a);}`
@@ -106,8 +110,8 @@ export function installNightSky(scene){
       watching=false;
       if(!group.visible){previous=null;meteor.visible=false;return;}
       group.position.copy(camera.position);camera.getWorldDirection(gaze);
-      watching=outdoors && gaze.y>.15;
-      uniforms.pixelRatio.value=pixelRatio;uniforms.time.value=seconds%3600;
+      watching=outdoors && gaze.y>.15 && !reducedMotion?.matches;
+      uniforms.pixelRatio.value=pixelRatio;uniforms.time.value=reducedMotion?.matches?0:seconds%3600;
       if(!watching){previous=null;meteor.visible=false;return;}
       const dt=previous===null?0:THREE.MathUtils.clamp(seconds-previous,0,1);
       previous=seconds;elapsed+=dt;

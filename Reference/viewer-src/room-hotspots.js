@@ -68,7 +68,7 @@ export function installRoomHotspots({canvas,camera,getBody,visibleFromCamera,sch
   panels.observe(activity,{attributes:true,attributeFilter:['hidden']});
   otherPanel();
 
-  function update(){
+  function update(occlusionChanged=false){
     if(blocked)return;
     const id=roomAt(getBody());
     if(id!==current){
@@ -81,7 +81,7 @@ export function installRoomHotspots({canvas,camera,getBody,visibleFromCamera,sch
       anchor.fromArray(roomAnchors[id]);marker.hidden=false;layoutDirty=true;
     }
     if(!current || !card.hidden)return;
-    if(!layoutDirty && eye.equals(camera.position) && rotation.equals(camera.quaternion) && fov===camera.fov)return;
+    if(!occlusionChanged && !layoutDirty && eye.equals(camera.position) && rotation.equals(camera.quaternion) && fov===camera.fov)return;
     if(layoutDirty){
       safe=ui.getBoundingClientRect();view=canvas.getBoundingClientRect();
       halfWidth=marker.offsetWidth/2;halfHeight=marker.offsetHeight/2;

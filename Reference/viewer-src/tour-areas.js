@@ -3,9 +3,9 @@ export const tourAreas={
   entry:{label:'Front of house',slug:'front-of-house',aliases:['front-entry','path','front-path']},
   yard:{label:'Back yard',slug:'back-yard',aliases:['fire-pit','porch','covered-porch','grill','deck-grill',
     'cook','grilling','wood','woodpile','deer','backyard-deer','stars','stargazing']},
-  hall:{label:'Inside',slug:'inside',aliases:['front-hall','frontbed','front-bedroom','master','master-and-bath',
-    'bath','bathroom','primary','master-bedroom','vault','kitchen-vault','kitchenwork','island-cooler','kitchen',
-    'living','living-room','bunk','bunk-room','loft','tree','christmas-tree','hearth','propane-furnace']}
+  hall:{label:'Inside',slug:'inside',aliases:['front-hall','frontbed','front-bedroom','vault','kitchen-vault','kitchenwork','island-cooler','kitchen',
+    'living','living-room','bunk','bunk-room','loft','tree','christmas-tree','hearth','propane-furnace']},
+  master:{label:'Barn doors',slug:'barn-doors',aliases:['master-and-bath','bath','bathroom','primary','master-bedroom']}
 };
 
 export function areaFor(name){

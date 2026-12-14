@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSledTracks} from './sled-tracks.js';
+import {createSledSpray} from './sled-spray.js';
+import {PerspectiveCamera} from 'three';
 
 function sample(tracks,x,d){
   const {data,width,height}=tracks.texture.image;
@@ -51,4 +53,35 @@ test('sideways slip sweeps the shell footprint across the snow',()=>{
   assert.ok(sample(tracks,.5,1)[2]>200);
   assert.ok(sample(tracks,.5,1.29)[2]>45);
   assert.equal(sample(tracks,.5,1.53)[2],0);
+});
+test('skids pile snow on the leading edge and braking widens both ridges',()=>{
+  const tracks=createSledTracks();
+  tracks.beginRun(0,0);
+  tracks.record(0,2,0,1,0);
+  assert.ok(sample(tracks,.257,1)[1]>180);
+  assert.equal(sample(tracks,-.257,1)[1],0);
+  tracks.record(0,4,0,0,1);
+  for(const x of [-.257,.257])assert.ok(sample(tracks,x,3)[1]>180);
+});
+test('runner spray follows the load, stays bounded, and clears between runs',()=>{
+  const spray=createSledSpray(()=>0,32);
+  const camera=new PerspectiveCamera(),motion={vx:0,vd:8,skid:0,brake:0,heading:0};
+  const range=spray.mesh.geometry.drawRange;
+  spray.update(1/30,0,.38,motion,camera);
+  const cruising=range.count;
+  assert.ok(cruising>0);
+  spray.reset();
+  assert.ok(!spray.mesh.visible && range.count===0);
+  motion.brake=1;
+  spray.update(1/30,0,.38,motion,camera);
+  assert.ok(range.count>cruising);
+  for(let i=0;i<40;i++){
+    spray.update(1/20,0,.38,motion,camera);
+    assert.ok(range.count<=32*6);
+  }
+  const {position,color}=spray.mesh.geometry.attributes;
+  assert.ok(position.array.every(Number.isFinite) && color.array.every(Number.isFinite));
+  motion.vd=0;
+  for(let i=0;i<3;i++)spray.update(.25,0,.38,motion,camera);
+  assert.ok(!spray.mesh.visible && range.count===0);
 });

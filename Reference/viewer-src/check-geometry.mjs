@@ -11,6 +11,7 @@ import {checkFirewood} from './check-firewood.mjs';
 import {checkThrowColliders} from './check-throw-colliders.mjs';
 import {checkWorldActions} from './check-world-actions.mjs';
 import {checkCafeLightSway} from './check-cafe-light-sway.mjs';
+import {installBarnDoors} from './barn-doors.js';
 import {installEggSwings} from './egg-swings.js';
 
 const bytes=await fs.readFile(process.argv[2]);
@@ -237,9 +238,9 @@ for(const h of [.15,1.0,1.85,2.17]){
     assert(hit && Math.abs(hit.distance-.50*feet)<.003 && hit.object.userData.part.startsWith('Tree alcove · stair-side plaster'),
       'Missing plaster beside the tree at '+[y,h]);
   }
-  for(const x of [20.77,20.99,21.01,22.5,23.0,23.04,23.43]){
+  for(const x of [20.77,20.83,20.89,20.91,20.99,21.01,21.03]){
     const hit=hits(nookWalls,at(x,18.65,h),inward.clone().negate())[0];
-    const finish=x<23.02?'Tree alcove · living-room plaster':'Master pier return';
+    const finish=x<20.90?'Tree alcove · living-room plaster':'Master pier return';
     assert(hit && Math.abs(hit.distance-.50*feet)<.003 && hit.object.userData.part.startsWith(finish),
       'Open living-room corner or pier face at '+[x,h]);
   }
@@ -358,12 +359,43 @@ for(const x of [29.24,31.0,32.62]){
   }
 }
 assert(shoeRack.length,'Missing shoe bench');
+let rackLeft=Infinity,rackRight=-Infinity;
 for(const mesh of shoeRack){
   const positions=mesh.geometry.getAttribute('position');
   for(let i=0;i<positions.count;i++){
     const from=new T.Vector3().fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
-    assert(from.sub(at(29.04,0,0)).dot(axisX)<.003,'Shoe bench protrudes into the hall opening');
+    const x=from.sub(at(29.04,0,0)).dot(axisX);
+    assert(x<.003,'Shoe bench protrudes into the hall opening');
+    rackLeft=Math.min(rackLeft,x);rackRight=Math.max(rackRight,x);
   }
+}
+assert(Math.abs(rackRight-rackLeft-1.98*feet)<.001,'Hall tree should retain its full width');
+{
+  const doors=installBarnDoors(scene,{reducedMotion:{matches:true}});
+  assert.equal(doors.doors.length,2);
+  walks.dynamicBlocker=doors.blocked;
+  for(const door of doors.doors){
+    const {object,id}=door;
+    const box=new T.Box3();
+    object.traverse(node=>{if(node.isMesh)box.union(new T.Box3().setFromBufferAttribute(node.geometry.attributes.position));});
+    assert(Math.abs(box.max.z-box.min.z-3.18*feet)<.001,id+' panel must match the full bedroom width');
+    const track=scene.getObjectByName(object.name+'Track');
+    const fixed=track.matrixWorld.clone();
+    const outside=id==='bath'?[25.63,12.7]:[23.4,12.75];
+    const inside=id==='bath'?[25.63,9.14]:[19.65,12.75];
+    for(const route of [[outside,inside],[inside,outside]]){
+      traverseRoute(id+' with door open',route);
+      assert(doors.toggle(door));
+      const start=at(...route[0],STANDING_EYE_HEIGHT),dest=at(...route[1],0);
+      const body=walks.spawn(start.x,start.z,start.y,2.88);
+      assert(body && Math.abs(body.y-2.88)<.1,id+' approach must start on the main floor');
+      const stopped=walks.move(body,dest.x-body.x,dest.z-body.z);
+      assert(Math.hypot(stopped.x-dest.x,stopped.z-dest.z)>.35,'Walked through closed '+id+' door');
+      assert(track.matrixWorld.equals(fixed),'Sliding the '+id+' door moved the track');
+      assert(doors.toggle(door));
+    }
+  }
+  walks.dynamicBlocker=null;
 }
 for(const x of [30.54,31,31.64]){
   const lane=[[x,-.50],[x,1.1],[x,5.9],[x,10.35],[x,15.8]];
@@ -371,7 +403,7 @@ for(const x of [30.54,31,31.64]){
   traverseRoute('Straight kitchen to front-door route',[...lane].reverse());
 }
 traverseRoute('Hall to front bedroom',[[31,4.30],[32.75,4.30],[33.72,4.30]]);
-traverseRoute('Kitchen to bathroom beside the shoe rack',[[26.55,13],[26.55,10.20],[26.55,9.14]]);
+traverseRoute('Kitchen to bathroom beside the shoe rack',[[25.63,13],[25.63,10.20],[25.63,9.14]]);
 assert(scene.getObjectByName('TourEye_hall') && names.includes('Front hall · Be Our Guest'),'Missing photographed hall viewpoint or sign');
 // The dedicated view should see the decorated face around the finished
 // projection, the way the stair-side tree appears in the December photographs.
@@ -381,7 +413,7 @@ for(const h of [.47,1.06,1.68]){
   assert(!hits(nookWalls,treeEye,sight).some(hit=>hit.distance<treeEye.distanceTo(target)),
     'The plaster projection hides the tree from its own viewpoint at height '+h);
 }
-traverseRoute('Primary door around the stone pier',[[25.35,20.16],[24.7,18.8],[24.7,12.75],[22.28,12.75]]);
+traverseRoute('Primary door around the stone pier',[[25.35,20.16],[24.7,18.8],[24.7,12.75],[22.28,12.75],[19.65,12.75]]);
 const stairRoute=[[25.35,20.16],[19.9,19.56],[16.94,19.35],[16.94,16.83],[15.65,16.83],[9.05,16.83],[7.85,16.83],[7.85,19.55]];
 const loftArrival=traverseRoute('Tree nook to loft',stairRoute);
 assert.equal(loftArrival.label,'WalkSurface_LoftLanding');

@@ -4,6 +4,7 @@ import {STANDING_EYE_HEIGHT} from './walking.js';
 import {installFirewood} from './firewood.js';
 import {installTourFires} from './fires.js';
 import {installWorldActions} from './world-actions.js';
+import {installBarnDoors} from './barn-doors.js';
 import {makeHiker} from './hiker.js';
 
 class Element extends EventTarget {
@@ -31,8 +32,12 @@ export function checkWorldActions(model,space){
     const options={model,camera,canvas,activities,sceneControls,space,firewood:wood,
       getBody:()=>body,neighbors:()=>neighbors,seatOccupied:(id,resolving)=>id===taken && (!resolving||tie),
       seat(next,yaw){place(next);if(yaw!=null)camera.rotation.set(-.1,yaw,0,'YXZ');},schedule(){}};
-    const controls=installWorldActions(options);
-    function update(){wood.update(body,'yard',clock,activities.offeringFood);controls.update();}
+    const barnDoors=installBarnDoors(model,{...options,reducedMotion:{matches:true}});
+    const controls=installWorldActions({...options,barnDoors});
+    function update(){
+      wood.update(body,'yard',clock,activities.offeringFood);
+      barnDoors.update(clock);controls.update();
+    }
     function key(code){doc.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{code}));update();}
     function pointer(event,x=400,y=300,type='touch',id=1){
       canvas.dispatchEvent(Object.assign(new Event(event,{cancelable:true}),{pointerId:id,pointerType:type,button:0,clientX:x,clientY:y}));
@@ -142,6 +147,69 @@ export function checkWorldActions(model,space){
     pointer('pointerdown',18,15,'mouse');pointer('pointerup',18,15,'mouse');update();
     assert(!furnace,'Captured mouse uses the center of the view');assert.equal(label.textContent,'Turn furnace on');
     doc.pointerLockElement=null;
+    assert.deepEqual(barnDoors.doors.map(door=>door.id).sort(),['bath','primary']);
+    const eye=model.getObjectByName('TourEye_master').getWorldPosition(new T.Vector3());
+    const look=model.getObjectByName('TourLook_master').getWorldPosition(new T.Vector3());
+    look.y+=STANDING_EYE_HEIGHT-1.59;
+    const arrival=space.spawn(eye.x,eye.z,eye.y,eye.y-1.59);
+    place(arrival);camera.lookAt(look);update();
+    assert.equal(label.textContent,'Close bathroom door','Bathroom prompt in reach from the arrival view');
+    camera.rotateY(Math.PI);button.dispatchEvent(new Event('click'));
+    assert(barnDoors.doors.every(door=>!door.closed),'Turning away must cancel the stale prompt');
+    for(const door of barnDoors.doors){
+      const room=door.id==='bath'?'bathroom':'bedroom';
+      const other=barnDoors.doors.find(candidate=>candidate!==door);
+      const open='Open '+room+' door',close='Close '+room+' door';
+      const parked=door.center.clone(),opening=door.opening;
+      // Both panel centers stay on screen in the shared 4:3 arrival view.
+      place(arrival);camera.lookAt(look);update();
+      for(const closed of [true,false]){
+        const pixel=door.center.clone().project(camera),x=(1+pixel.x)*400,y=(1-pixel.y)*300;
+        assert(x>0 && x<800 && y>0 && y<600,'Panel visible on arrival');
+        const grab=controls.grabAt({x,y});
+        assert(grab?.door===door && grab.contact.point,'The visible '+room+' panel should support dragging');
+        pointer('pointerdown',x,y);pointer('pointermove',x+36,y);pointer('pointerup',x,y);update();
+        assert.notEqual(door.closed,closed,'A drag must not also toggle the door');
+        pointer('pointerdown',x,y);pointer('pointerup',x,y);update();
+        assert.equal(door.closed,closed);
+      }
+      // The openings face the same hall, at right angles to one another.
+      const slide=opening.clone().sub(parked);
+      const normal=new T.Vector3(slide.z,0,-slide.x).normalize();
+      if(other.opening.clone().sub(opening).dot(normal)<0)normal.negate();
+      for(const side of [1,-1]){
+        const point=opening.clone().addScaledVector(normal,.52*side);
+        const floor=point.y-1;
+        const spot=space.spawn(point.x,point.z,floor+STANDING_EYE_HEIGHT,floor);
+        assert(spot && Math.abs(spot.y-floor)<.15,'A valid approach on each side of the '+room+' door');
+        place(spot);camera.lookAt(opening);update();
+        assert.equal(label.textContent,close);
+        const beyond=opening.clone().addScaledVector(normal,-.35*side);
+        assert(controls.visibleFromCamera(beyond),'The open '+room+' doorway should be clear');
+        assert(!controls.grabAt({x:400,y:300}),'Only a panel can start a drag');
+        tap();assert(!door.closed,'An empty doorway is not a direct tap target');
+        if(side>0){
+          // Hit the actual parked panel off-center with the mouse.
+          camera.lookAt(parked);camera.rotateY(.17);camera.updateMatrixWorld();
+          const pixel=parked.clone().project(camera),x=(1+pixel.x)*400,y=(1-pixel.y)*300;
+          pointer('pointermove',x,y,'mouse');update();
+          assert(doc.documentElement.attributes.has('data-direct-focus'),'Direct focus on the '+room+' door');
+          pointer('pointerdown',x,y,'mouse');pointer('pointerup',x,y,'mouse');
+          pointer('pointerleave',0,0,'mouse');
+        }else{
+          camera.lookAt(parked);update();tap();
+          assert(!door.closed,'The parked '+room+' door is behind a wall');
+          camera.lookAt(opening);update();button.dispatchEvent(new Event('click'));
+        }
+        camera.lookAt(opening);update();
+        assert(door.closed && !other.closed,'Only the selected door should slide');
+        assert.equal(label.textContent,open);
+        assert(!controls.visibleFromCamera(beyond),'Closed '+room+' door must block sight');
+        if(side>0)tap();else key('KeyE');
+        assert(!door.closed && !other.closed);
+        assert.equal(label.textContent,close);
+      }
+    }
     for(const gender of ['man','woman']){
       const hiker=makeHiker('friend',gender),standingHeight=hiker.height;
       hiker.pose(0,0,true);assert(hiker.seated && hiker.height<standingHeight-.4);
@@ -173,5 +241,5 @@ export function checkWorldActions(model,space){
     }
     assert(direction && direction.distanceTo(camera.getWorldDirection(new T.Vector3()))<1e-6,'Throw follows the cursor toward furniture');
   }finally{globalThis.document=previousDocument;globalThis.window=previousWindow;}
-  console.log('Two burgundy and two natural chairs passed seat-pan, backrest, eye height, fire-facing and standing clearance checks. Occupancy, loose wood, fire, grill and furnace interactions passed.');
+  console.log('Two burgundy and two natural chairs passed seat-pan, backrest, eye height, fire-facing and standing clearance checks. Occupancy, loose wood, fire, grill, furnace and both sliding doors passed interaction checks.');
 }

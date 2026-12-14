@@ -16,10 +16,11 @@ export function createSledTracks(){
   const rowStart=new Int16Array(rows).fill(width),rowEnd=new Int16Array(rows).fill(-1);
   let firstRow=rows,lastRow=-1,previous=null;
 
-  function stamp(x,d,heading){
+  function stamp(x,d,heading,skid,brake){
     const right=Math.cos(heading),forward=Math.sin(heading);
-    const extentX=Math.abs(right)*halfWidth+Math.abs(forward)*halfLength;
-    const extentD=Math.abs(forward)*halfWidth+Math.abs(right)*halfLength;
+    const spread=halfWidth+.08*Math.min(1,Math.abs(skid)+brake);
+    const extentX=Math.abs(right)*spread+Math.abs(forward)*halfLength;
+    const extentD=Math.abs(forward)*spread+Math.abs(right)*halfLength;
     const minCol=Math.max(0,Math.floor((x-extentX-left)/cell));
     const maxCol=Math.min(width-1,Math.floor((x+extentX-left)/cell));
     const minRow=Math.max(0,Math.floor((d-extentD-top)/cell));
@@ -29,14 +30,17 @@ export function createSledTracks(){
       const dz=top+(row+.5)*cell-d;
       for(let col=minCol;col<=maxCol;col++){
         const dx=left+(col+.5)*cell-x;
-        const across=Math.abs(dx*right-dz*forward),along=Math.abs(dz*right+dx*forward);
-        if(across>=halfWidth || along>=halfLength)continue;
+        const lateral=dx*right-dz*forward,across=Math.abs(lateral),along=Math.abs(dz*right+dx*forward);
+        if(across>=spread || along>=halfLength)continue;
         const ends=1-T.MathUtils.smoothstep(along,.24,halfLength);
         // The two outer runners sit 28 cm apart. Powder is pushed up along
         // the outside lips, while the shallower ribs compress the snow between.
-        const rut=1-T.MathUtils.smoothstep(Math.abs(across-.14),.012,.059);
-        const rim=1-T.MathUtils.smoothstep(Math.abs(across-.202),.008,.043);
-        const base=1-T.MathUtils.smoothstep(across,.14,.192);
+        // A skid ploughs a ridge on the leading side. Both boots leave a
+        // wider footprint when braking, even when pointing straight downhill.
+        const load=Math.min(1,brake+Math.max(0,Math.sign(lateral)*skid));
+        const rut=1-T.MathUtils.smoothstep(Math.abs(across-.14),.012,.059+.036*load);
+        const rim=1-T.MathUtils.smoothstep(Math.abs(across-.202-.042*load),.008+.013*load,.043+.035*load);
+        const base=1-T.MathUtils.smoothstep(across,.14,.192+.045*load);
         const r=Math.round(255*rut*ends),g=Math.round(255*rim*ends),b=Math.round(255*base*ends);
         const idx=4*(row*width+col);
         if(r<=pixels[idx] && g<=pixels[idx+1] && b<=pixels[idx+2])continue;
@@ -51,7 +55,7 @@ export function createSledTracks(){
   return {
     texture,uv,
     beginRun(x,d,heading=0){previous={x,d,heading};},
-    record(x,d,heading){
+    record(x,d,heading,skid=0,brake=0){
       if(!previous){previous={x,d,heading};return;}
       const dx=x-previous.x,dd=d-previous.d;
       const turn=Math.atan2(Math.sin(heading-previous.heading),Math.cos(heading-previous.heading));
@@ -62,7 +66,7 @@ export function createSledTracks(){
       const count=Math.max(1,Math.ceil(travel/.08));
       for(let k=1;k<=count;k++){
         const t=k/count;
-        stamp(previous.x+t*dx,previous.d+t*dd,previous.heading+t*turn);
+        stamp(previous.x+t*dx,previous.d+t*dd,previous.heading+t*turn,skid,brake);
       }
       previous.x=x;previous.d=d;previous.heading=heading;
     },

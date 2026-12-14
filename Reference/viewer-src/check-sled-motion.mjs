@@ -27,6 +27,21 @@ test('the hull turns first and keeps sliding when steering reverses',()=>{
   run(sled,-1,1);
   assert.ok(sled.vx<-.3);
 });
+test('progressive braking scrubs speed, releases and remains stable across frame rates',()=>{
+  const finish=[20,60,120].map(fps=>{
+    const sled=ride((x,d)=>-.18*d);
+    run(sled,0,3,fps);
+    const before=sled.vd;
+    for(let i=0;i<fps;i++)sled.advance(1/fps,.6,1);
+    assert.ok(sled.vd<before-1.5 && sled.vd>1);
+    assert.ok(sled.brake>.6 && sled.skid<0 && sled.bank<0);
+    const braked=sled.vd;
+    run(sled,0,1,fps);
+    assert.ok(sled.vd>braked+.5 && sled.brake<.001);
+    return [sled.x,sled.d,sled.bank];
+  });
+  assert.deepEqual(finish[0],finish[1]);assert.deepEqual(finish[1],finish[2]);
+});
 test('replays at different refresh rates follow the same line and coast to rest on shore',()=>{
   for(const input of [-1,0,1]){
     const states=[20,60,120].map(fps=>{

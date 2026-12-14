@@ -100,38 +100,61 @@ const vertex = `
 attribute float trackRow;
 attribute float seedPhase;
 uniform sampler2D tracks;
+uniform highp sampler2DShadow sunDepth;
+uniform mat4 shadowMatrix;
+uniform float trackedFlights;
 uniform float clock, winter, evening, golden, intensity, density;
 uniform vec3 sunVector;
 varying float opacity;
 varying vec3 tint;
+float sunVisibility(vec3 center) {
+  // Reuse the directional shadow map already rendered for the landscape.
+  // Averaging a small disk keeps twigs from making particles flash on and off.
+  vec3 p = (shadowMatrix * vec4(center,1.)).xyz;
+  if (any(lessThan(p,vec3(0.))) || any(greaterThan(p,vec3(1.)))) return 1.;
+  vec2 radius = vec2(.0007,0.);
+  p.z -= .00022;
+  return .25 * (texture(sunDepth,p+radius.xyy)+texture(sunDepth,p-radius.xyy)
+               +texture(sunDepth,p+radius.yxy)+texture(sunDepth,p-radius.yxy));
+}
 void main() {
   float phase = fract(clock / ${flightSeconds}.0 + seedPhase * 0.159155);
   float phaseAngle = phase * 6.283185;
-  vec3 drift;
+  // The analytical flight uses the same mean wind as the baked simulation.
+  float curl = phaseAngle + seedPhase + .47 * sin(clock*.71 + position.z);
+  vec3 drift = vec3(1.44*phase+.26*sin(curl), .18*sin(curl*1.3), .48*phase+.28*cos(curl));
   #ifdef USE_WIND_TRACKS
-    float frame = phase * ${frames - 1}.0;
-    float u = (floor(frame) + 0.5) / ${frames}.0;
-    drift = mix(texture2D(tracks, vec2(u,trackRow)).xyz,
-                texture2D(tracks, vec2(u + 1.0 / ${frames}.0,trackRow)).xyz, fract(frame));
-  #else
-    drift = vec3(1.1 * phase, 0.15 * sin(phaseAngle + seedPhase), 0.28 * cos(phaseAngle + seedPhase));
+    // Switch to the new path only at the invisible start of a flight.
+    if (phase <= trackedFlights) {
+      float frame = phase * ${frames - 1}.0;
+      float u = (floor(frame) + 0.5) / ${frames}.0;
+      drift = mix(texture2D(tracks, vec2(u,trackRow)).xyz,
+                  texture2D(tracks, vec2(u + 1.0 / ${frames}.0,trackRow)).xyz, fract(frame));
+    }
   #endif
+  float size = fract(seedPhase*57.4);
+  // Small particles follow each eddy, heavier crystals settle through it.
+  drift.y += .055*sin(2.8*clock+seedPhase) - winter*phase*(.18+.45*size);
   vec3 center = position + drift;
   vec4 view = modelViewMatrix * vec4(center, 1.0);
   float depth = -view.z;
   vec3 eyeRay = normalize(center - cameraPosition);
-  float scatter = mix(0.3, 1.0, pow(max(0.0, dot(eyeRay,sunVector)), 2.0));
-  float flare = pow(max(0.0, sin(1.18 * clock + 9.7 * seedPhase)), 6.0);
-  float glow = mix(scatter * mix(0.72, 0.35 + 0.65 * flare, winter), flare, evening);
+  float facing = max(0.,dot(eyeRay,sunVector));
+  float direct = sunVisibility(center);
+  float scatter = .25+.56*facing*facing+.77*pow(facing,15.);
+  float flare = pow(max(0.,sin((.97+.4*size)*clock+9.7*seedPhase)),6.);
+  float lit = scatter*mix(.24,1.,direct)*mix(.84,.53+.86*flare,winter);
+  float glow = mix(lit,flare,evening);
   float life = smoothstep(0.0,0.13,phase) * (1.0 - smoothstep(0.85,1.0,phase));
   float proximity = smoothstep(0.45,1.7,depth) * (1.0 - smoothstep(9.0,22.0,depth));
   // Only a few independently flashing insects share the summer meadow at dusk.
   float population = mix(1.0,step(0.67,fract(seedPhase * 12.1)),evening);
   opacity = intensity * glow * life * proximity * population;
-  vec3 fleck = mix(vec3(1.0,0.90,0.68), vec3(1.0,0.69,0.36), golden);
-  tint = mix(mix(fleck,vec3(0.82,0.93,1.0),winter),vec3(0.84,1.0,0.38),evening);
+  vec3 fleck = mix(vec3(1.,.90,.68),vec3(.82,.93,1.),winter);
+  fleck = mix(fleck,vec3(1.42,.77,.32),direct*golden);
+  tint = mix(fleck,vec3(.84,1.,.38),evening);
   gl_Position = projectionMatrix * view;
-  gl_PointSize = density * clamp((9.0 + 7.0 * evening) / max(1.0,depth),2.1,7.0);
+  gl_PointSize = density * clamp((8.+6.*size+7.*evening) / max(1.,depth),2.+size,9.);
 }`;
 const fragment = `
 varying float opacity;
@@ -164,6 +187,7 @@ export function installWoodlandAir(world, space, motion, schedule) {
   geometry.boundingSphere.radius += 6;
   const uniforms = {
     tracks: {value: null}, clock: {value: 0}, winter: {value: 0}, evening: {value: 0},
+    trackedFlights: {value: 0}, sunDepth: {value: null}, shadowMatrix: {value: new THREE.Matrix4()},
     golden: {value: 0}, intensity: {value: 0}, sunVector: {value: new THREE.Vector3()},
     density: {value: Math.min(2,devicePixelRatio || 1)}
   };
@@ -176,7 +200,7 @@ export function installWoodlandAir(world, space, motion, schedule) {
   air.visible = false;
   world.add(air);
 
-  let attempted = false, disposed = false, wake = null;
+  let attempted = false, disposed = false, wake = null, bakedAt = null;
   function startCompute() {
     attempted = true;
     if (!navigator.gpu || !isSecureContext) return;
@@ -185,6 +209,7 @@ export function installWoodlandAir(world, space, motion, schedule) {
       const texture = new THREE.DataTexture(values, frames, count, THREE.RGBAFormat, THREE.FloatType);
       texture.needsUpdate = true;
       uniforms.tracks.value = texture;
+      bakedAt = performance.now() / 1000;
       material.defines.USE_WIND_TRACKS = 1;
       material.needsUpdate = true;
       console.info(`Woodland air: WebGPU generated ${count} wind tracks (${frames} samples each).`);
@@ -206,11 +231,14 @@ export function installWoodlandAir(world, space, motion, schedule) {
       if (!air.visible) return false;
       if (!attempted) startCompute();
       uniforms.clock.value = seconds % (flightSeconds * 1024);
+      if (bakedAt !== null) uniforms.trackedFlights.value = Math.min(1,(seconds-bakedAt)/flightSeconds);
       uniforms.winter.value = season.winter;
       uniforms.evening.value = evening;
       uniforms.golden.value = lighting.goldenHour;
       uniforms.intensity.value = (0.9 * sunlight + 1.25 * evening) * (weather === 'cloudy' ? 0.55 : 1);
       uniforms.sunVector.value.subVectors(lighting.sun.position,lighting.sun.target.position).normalize();
+      uniforms.sunDepth.value = lighting.sun.shadow.map?.depthTexture ?? null;
+      uniforms.shadowMatrix.value = lighting.sun.shadow.matrix;
       // The existing loop handles walking. A still visitor only needs a slow
       // pulse for the air, and a hidden tab or an open guide must stay idle.
       if (wake === null && !document.hidden) {

@@ -82,13 +82,14 @@ SHELL = ('Exterior · wall', 'Entry wall', 'Entry door', 'Primary front', 'Blue 
          'Bathroom front', 'Bathroom sliding', 'Bathroom | painted wall', 'Bathroom ·', 'Bath offset',
          'Primary bedroom barn', 'Primary bedroom rear', 'Primary side', 'Front hall · straight',
          'Front hall · plaster lintel', 'Main bedroom rear', 'Kitchen · pine gable', 'Tree alcove',
-         'Master paired sash', 'Master · open', 'Barn door gable', 'Dining nook', 'Foyer and front room',
+         'Master paired sash', 'BarnDoor', 'Barn door gable', 'Dining nook', 'Foyer and front room',
          'Dining · painted', 'Kitchen | knotty pine', 'FrontDoorHinge', 'FrontScreenHinge')
 KEEP = ('Appraisal main floor', 'Baseboard', 'Bedside floor', 'Pine entry', 'Pine in kitchen',
         'Primary pine', 'Entry hall', 'Entry runner', 'Entry · cedar', 'Front landing', 'Foundation ·',
         'Garage bay', 'Garage gable', 'Garage · center', 'Front basement window', 'Rear basement window',
-        'Street number', 'Rear covered deck', 'Rear deck · timber', 'Covered deck ·', 'Porch · deck boards',
-        'Deck firewood rack', 'Barbecue ·', 'Stair ·', 'Cabin |', 'Living room · floor',
+        'Street number', 'Rear covered deck', 'Rear deck · timber', 'Covered deck ·', 'Porch · deck boards', 'Porch · slatted dining',
+        'Deck firewood rack', 'Exterior details · Outdoor wicker', 'Exterior details · Patio backrests',
+        'Exterior details · Patio cushion', 'Exterior details · Patio pillow', 'Barbecue ·', 'Stair ·', 'Cabin |', 'Living room · floor',
         'Front bedroom |', 'Main bedroom |', 'Bathroom |', 'Kitchen |', 'Dining |', 'Front hall |',
         'Living room · pedestal', 'Christmas tree |', 'Bunk bedroom by', 'Bunk bedside',
         'Dining · silver floor', 'Master · river', 'Master bedroom · inscribed', 'Front hall · lake',
@@ -120,7 +121,8 @@ def group_for(name):
 # most recognizable photographic finishes as small, self-contained textures.
 TEXTURED = ('Floor · photograph', 'Living · gray boards', 'Room fabric | Bunk', 'Room fabric | Sea-glass',
             'Master · large woven', 'Master · floral shams', 'Dining · navy and red', 'Master · weathered',
-            'Front bedroom · double buffalo', 'Room detail | Island · patterned', 'Loft quilt', 'Asphalt shingle',
+            'Front bedroom · double buffalo', 'Room fabric | Double bed · stitched', 'Outdoor wicker · woven',
+            'Cabin furnishing • Oat and espresso', 'Cabin furnishing • Stag appliqué', 'Room detail | Island · patterned', 'Loft quilt', 'Asphalt shingle',
             'Barn doors · photographed', 'Room detail | Kitchen gable', 'Painted block', 'Entry wing · blue',
             'Porch · natural', 'Room detail | Entry hall · charcoal', 'Room detail | Christmas · fir needles')
 images = {}

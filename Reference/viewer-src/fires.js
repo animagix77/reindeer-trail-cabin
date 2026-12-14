@@ -1,7 +1,13 @@
 import * as THREE from 'three';
+import {createSmoke, createSparks} from './fire-plume.js';
 
 export const fuelDuration=Object.freeze({twigs:22,sticks:55,logs:120});
 const fuelKinds=Object.keys(fuelDuration);
+const fuelResponse={
+  twigs:{flash:1,catchRate:6,fragments:10},
+  sticks:{flash:.82,catchRate:3.5,fragments:17},
+  logs:{flash:.62,catchRate:2,fragments:27}
+};
 
 // Both effects locate their fixtures in the exported model. Capture these faces
 // before static batching so the glass and the top of the steel lip stay aligned.
@@ -72,6 +78,7 @@ const flameFragment=`
   uniform float fireTime;
   uniform float ignition;
   uniform float breeze;
+  uniform int steps;
   uniform vec3 localEye;
   uniform sampler2D noiseField;
   varying vec3 entryPoint;
@@ -92,18 +99,18 @@ const flameFragment=`
     vec3 distances=(farWall-entryPoint)*inverseDir;
     float end=min(distances.x,min(distances.y,distances.z));
     if (end<=0.0) discard;
-    float stepSize=end/28.0;
+    float stepSize=end/float(steps);
     vec3 pos=entryPoint+dir*(stepSize*.5);
     float remaining=1.0;
     vec3 radiance=vec3(0.);
-    for (int i=0;i<28;i++) {
+    for (int i=0;i<steps;i++) {
       float h=pos.y/(.38+ignition*.62);
       vec3 advected=vec3(pos.x*.103,pos.y*5.2-fireTime*2.3,pos.z*.099);
       float low=noise3(advected)-.5;
       float fine=noise3(advected*2.13+vec3(.24,-fireTime*.37,.65))-.5;
       vec2 bend=vec2(.080*sin(h*6.4-fireTime*1.7)+.11*low,
                      .070*cos(h*5.1-fireTime*1.3)+.08*fine)*h;
-      bend.x+=breeze*h*h;
+      bend+=vec2(1.,.39)*breeze*h*h;
       vec2 p=pos.xz-bend;
       float field=tongue(p,h,vec2(.025,.017),.91+.077*sin(fireTime*2.3),.166);
       field=max(field,tongue(p,h,vec2(-.135,.107),.71+.13*low,.114));
@@ -120,6 +127,9 @@ const flameFragment=`
       float hot=smoothstep(-.025,.125,field+.022-.046*h);
       float core=hot*hot*(1.-smoothstep(.11,.47,h))*(.59+.41*fold);
       vec3 color=mix(vec3(.89,.042,.007),vec3(3.15,.64,.035),hot);
+      // Thin blue combustion at the root transitions into the white-hot folds.
+      float root=(1.-smoothstep(.026,.115,h))*shell;
+      color=mix(color,vec3(.19,.27,1.42),.70*root);
       color+=vec3(3.0,2.16,.59)*core;
       radiance+=remaining*opacity*color;
       remaining*=1.-opacity;
@@ -139,7 +149,7 @@ function fireVolume(clock,group,rng) {
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.magFilter=texture.minFilter=THREE.LinearFilter;
   texture.needsUpdate=true;
-  const uniforms={fireTime:clock,ignition:{value:0},breeze:{value:0},localEye:{value:new THREE.Vector3()},noiseField:{value:texture}};
+  const uniforms={fireTime:clock,ignition:{value:0},breeze:{value:0},steps:{value:28},localEye:{value:new THREE.Vector3()},noiseField:{value:texture}};
   const material=new THREE.ShaderMaterial({uniforms,vertexShader:flameVertex,fragmentShader:flameFragment,
     transparent:true,depthWrite:false});
   const geometry=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
@@ -149,31 +159,6 @@ function fireVolume(clock,group,rng) {
   flame.scale.set(.80,.94,.80);
   group.add(flame);
   return {flame,uniforms};
-}
-
-function smokePuffs(group,rng) {
-  const size=64, pixels=new Uint8Array(size*size*4);
-  // Overlapping feathered circles give the plume uneven, soft edges.
-  const lobes=Array.from({length:13},()=>[rng()*.62-.31,rng()*.62-.31,.27+rng()*.30]);
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++) {
-    const u=(x+.5)*2/size-1,v=(y+.5)*2/size-1;
-    let alpha=0;
-    for(const [dx,dy,r] of lobes) {
-      const d=Math.max(0,1-((u-dx)**2+(v-dy)**2)/(r*r));
-      alpha+=d*d*.42;
-    }
-    const i=4*(y*size+x);
-    pixels.set([255,255,255,Math.round(255*Math.min(1,alpha))],i);
-  }
-  const texture=new THREE.DataTexture(pixels,size,size);
-  texture.magFilter=texture.minFilter=THREE.LinearFilter;
-  texture.needsUpdate=true;
-  return Array.from({length:7},(_,i)=>{
-    const mat=new THREE.SpriteMaterial({map:texture,color:0x9c9e98,transparent:true,depthWrite:false,rotation:rng()*6});
-    const puff=new THREE.Sprite(mat);puff.name='Fire pit · smoke';
-    group.add(puff);
-    return {puff,phase:i/7,drift:rng()-.5};
-  });
 }
 
 // The firewood in the export shares a finish with other outdoor objects.
@@ -212,19 +197,7 @@ function fitLogEmbers(model,center,clock,heat) {
   }
 }
 
-function sparkStreak() {
-  const profile=[[0,-1],[.48,-.56],[.88,-.12],[1,0],[0,.17]];
-  const geometry=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),5);
-  const position=geometry.getAttribute('position'), colors=[];
-  for(let i=0;i<position.count;i++){
-    const t=THREE.MathUtils.clamp(1.+position.getY(i),0,1);
-    colors.push(1,.18+.82*t,.09+.91*t*t,t*t);
-  }
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
-  return geometry;
-}
-
-function fitFirePit(scene,model,ring,clock) {
+function fitFirePit(scene,model,ring,clock,quiet) {
   const bounds=new THREE.Box3().setFromObject(ring,true);
   const center=bounds.getCenter(new THREE.Vector3());
   center.y=bounds.min.y-.008;
@@ -233,11 +206,11 @@ function fitFirePit(scene,model,ring,clock) {
   group.visible=false;scene.add(group);
   const rng=seededRandom(23150);
   const {flame,uniforms}=fireVolume(clock,group,rng);
-  const puffs=smokePuffs(group,rng);
+  const smoke=createSmoke(group,uniforms.noiseField);
+  const sparks=createSparks(group,rng);
   const coalHeat={value:0};
   fitLogEmbers(model,center,clock,coalHeat);
   let skylight;
-  const smokeTint=new THREE.Color();
 
   // Low glowing coals sit between the crossed charred logs that are already
   // present in the GLB. Additional tiny fragments break up the ember bed.
@@ -255,63 +228,58 @@ function fitFirePit(scene,model,ring,clock) {
     flecks.push([rng()*Math.PI*2,.33+.67*rng()]);coals.setColorAt(i,charcoal);
   }
   coals.name='Fire pit · ember bed';group.add(coals);
-  const sparkMat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
-  const sparks=new THREE.InstancedMesh(sparkStreak(),sparkMat,13);
-  sparks.name='Fire pit · sparks';sparks.frustumCulled=false;group.add(sparks);
-  const seeds=Array.from({length:sparks.count},()=>({x:rng()*.32-.16,z:rng()*.32-.16,
-    duration:2.2+rng()*3.9,offset:rng()*6,apex:.47+rng()*.84,radius:.0028+rng()*.004}));
-  const tangent=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
   const glow=new THREE.PointLight(0xff8632,0,4.8,2);
   glow.position.copy(center);glow.position.y+=.54;scene.add(glow);
-  return {center,update(amount,heat,eye,time,pulse,weather,extraFuel) {
-    group.visible=amount>.001 || heat>.006;
-    glow.intensity=amount*(2.25+.26*pulse)*(1.+1.05*extraFuel)+heat*.23;
+  let impactTime=-Infinity, response=fuelResponse.twigs, wind=.30;
+  function feed(kind,at,time) {
+    if(quiet?.matches)return;
+    impactTime=time;
+    // Twigs catch quickly. A heavier log knocks loose more hot cinders but
+    // takes longer to flare, then feeds the existing long-lived fuel bank.
+    response=fuelResponse[kind];
+    sparks.scatter(time,at,response.fragments);
+  }
+  function update(amount,heat,eye,time,pulse,weather,extraFuel,dt) {
+    const still=quiet?.matches;
+    const age=Math.max(0,time-impactTime);
+    const t=age*response.catchRate;
+    const flare=still || age>4 ? 0 : response.flash*t*Math.exp(1-t);
+    const firelight=amount*(2.25+.26*pulse)*(1.+1.05*extraFuel+flare*.62);
+    glow.intensity=firelight+heat*.23;
     coalHeat.value=heat;
+    group.visible=amount>.001 || heat>.006;
     if(!group.visible)return;
+    const distance=eye.distanceTo(center);
+    const draft=weather==='rain'?.76:weather==='snow'?.42:.30;
+    wind=still?draft:THREE.MathUtils.damp(wind,draft,1.7,dt);
+    const now=still?0:time;
+    const gust=wind*(1+.22*Math.sin(now*1.32)+.12*Math.cos(now*.87));
+    const lift=extraFuel+flare*.44;
+    glow.position.set(center.x+.062*gust,center.y+.54+.14*lift+.022*pulse,center.z+.024*gust);
+    glow.color.setRGB(1,.238+.041*flare+.012*pulse,.032+.012*flare);
     flame.visible=amount>.002;
-    const wind=weather==='rain'?.76:weather==='snow'?.42:.30;
     uniforms.ignition.value=amount;
-    uniforms.breeze.value=wind*.21;
-    flame.scale.set(.80+.16*extraFuel,.94+.79*extraFuel,.80+.16*extraFuel);
-    flame.updateWorldMatrix(true,false);
+    uniforms.breeze.value=gust*.19;
+    uniforms.steps.value=distance<8?28:distance<17?18:12;
+    flame.scale.set(.80+.16*lift,.94+.79*lift,.80+.16*lift);
     flame.worldToLocal(uniforms.localEye.value.copy(eye));
     for(let i=0;i<flecks.length;i++){
       const [phase,brightness]=flecks[i];
-      const flicker=.71+.20*Math.sin(2.6*time+phase)+.09*Math.cos(time*.94+3*phase);
-      coals.setColorAt(i,emberTint.copy(charcoal).lerp(amber,heat*brightness*brightness*flicker));
+      const flicker=.71+.20*Math.sin(2.6*now+phase)+.09*Math.cos(now*.94+3*phase);
+      coals.setColorAt(i,emberTint.copy(charcoal).lerp(amber,heat*brightness*brightness*flicker*(1+.38*flare)));
     }
     coals.instanceColor.needsUpdate=true;
-    const smoke=Math.max(amount*.66,heat*(1.15-.45*amount))*(1.+.46*extraFuel);
-    smokeTint.set(0x9ea4a7);
+    smoke.clock.value=now;
+    smoke.wind.value=gust;
+    smoke.lift.value=amount+extraFuel*.56;
+    smoke.radiance.value=firelight*.082;
+    smoke.density.value=.23*Math.max(amount*.66,heat*(1.15-.45*amount))*(1.+.46*extraFuel);
+    smoke.sky.value.set(0x9ea4a7);
     skylight??=scene.children.find(light=>light.isHemisphereLight);
-    if(skylight)smokeTint.multiply(skylight.color).multiplyScalar(skylight.intensity);
-    puffs.forEach(({puff,phase,drift})=>{
-      const t=(time*.17+phase)%1;
-      const curl=3.7*t+time*.44+drift*9;
-      puff.position.set(wind*t*t+.18*Math.sin(curl)*t,
-        .30+.17*amount+(1.72+.62*extraFuel)*t,.13*Math.cos(curl)*t+.08*t*t);
-      puff.scale.setScalar(.14+1.03*t);
-      puff.material.rotation=drift*9+Math.sin(curl)*.48;
-      const scatter=amount*.16/(.12+puff.position.y*puff.position.y);
-      puff.material.color.setRGB(smokeTint.r+scatter,smokeTint.g+scatter*.42,smokeTint.b+scatter*.14);
-      puff.material.opacity=.22*smoke*Math.sin(t*Math.PI)**1.18;
-    });
-    seeds.forEach((seed,i)=>{
-      const age=(time+seed.offset)%seed.duration;
-      const t=Math.min(1,age/(seed.duration*.46));
-      const size=t<1?seed.radius*amount*Math.sin(Math.PI*t)*(1.+.26*extraFuel):0;
-      const xWave=t*7.+seed.offset,zWave=t*6.+seed.x*21;
-      piece.position.set(seed.x+wind*.77*t*t+.037*Math.sin(xWave),
-        .18+t*seed.apex*(1.+.48*extraFuel),seed.z+.045*Math.sin(zWave));
-      tangent.set(wind*1.54*t+.259*Math.cos(xWave),seed.apex,.270*Math.cos(zWave)).normalize();
-      piece.quaternion.setFromUnitVectors(up,tangent);
-      piece.scale.set(size,size*(3.+4.*(1.-t)),size);piece.updateMatrix();
-      sparks.setMatrixAt(i,piece.matrix);
-      sparks.setColorAt(i,emberTint.setRGB(3.8-2.8*t,1.60*(1.-t)**2+.09,.31*(1.-t)**3+.008));
-    });
-    sparks.instanceMatrix.needsUpdate=true;
-    sparks.instanceColor.needsUpdate=true;
-  }};
+    if(skylight)smoke.sky.value.multiply(skylight.color).multiplyScalar(skylight.intensity);
+    sparks.update(time, gust*.67, amount, extraFuel, !still && amount>.01 && distance<18);
+  }
+  return {center,feed,update};
 }
 
 export function installTourFires(scene,model) {
@@ -319,8 +287,9 @@ export function installTourFires(scene,model) {
   const glass=meshWithMaterial(model,'Cabin furnishing • Charcoal firebox glazing');
   const ring=meshWithMaterial(model,'Fire ring · galvanized steel');
   const clock={value:0};
+  const quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const hearth=glass?fitHearth(scene,glass,clock):null;
-  const pit=ring?fitFirePit(scene,model,ring,clock):null;
+  const pit=ring?fitFirePit(scene,model,ring,clock,quiet):null;
   const forward=new THREE.Vector3(),offset=new THREE.Vector3();
   let furnaceOn=true,pitOn=false,amount=0,from=0,startTime=null,heat=0,plume=0,previous=null,weather='clear';
   const fuel={twigs:0,sticks:0,logs:0};
@@ -346,17 +315,24 @@ export function installTourFires(scene,model) {
     get energy(){return Math.min(1,amount+.12*heat);},
     get fuelLevel(){return fuelLevel();},
     get lit(){return pitOn;},
-    addFuel(kind){
+    addFuel(kind,at){
       if(!Object.hasOwn(fuelDuration,kind))return false;
       burnFuel();
       fuel[kind]=Math.min(8*fuelDuration[kind],fuel[kind]+fuelDuration[kind]);
+      if(pitOn)pit?.feed(kind,at,fuelTime);
       return true;
     },
     fuelSnapshot(){burnFuel();return {...fuel};},
     applyFuel(value){
       if(!value||!fuelKinds.every(k=>Number.isFinite(value[k])&&value[k]>=0))return false;
-      for(const k of fuelKinds)fuel[k]=Math.min(8*fuelDuration[k],value[k]);
-      fuelTime=performance.now()*.001;
+      burnFuel();
+      for(const k of fuelKinds){
+        const updated=Math.min(8*fuelDuration[k],value[k]);
+        // Other guests receive a fuel balance, without the throw position.
+        // Ignore clock corrections and echoes of our own landed wood.
+        if(pitOn && amount>.95 && updated-fuel[k]>.75*fuelDuration[k])pit?.feed(k,null,fuelTime);
+        fuel[k]=updated;
+      }
       return true;
     },
     setWeather(value){weather=value;},
@@ -367,9 +343,9 @@ export function installTourFires(scene,model) {
       pitOn=!!value;from=amount;startTime=null;
     },
     update(camera,mode,time=performance.now()*.001) {
-      clock.value=time;
+      clock.value=quiet?.matches?0:time;
       burnFuel(time);
-      const pulse=.58*Math.sin(8.9*time)+.26*Math.sin(12.3*time+.37)+.16*Math.sin(4.8*time);
+      const pulse=quiet?.matches?0:.58*Math.sin(8.9*time)+.26*Math.sin(12.3*time+.37)+.16*Math.sin(4.8*time);
       if(hearth)hearth.update(furnaceOn,1+.045*pulse);
       if(startTime===null)startTime=time;
       const progress=THREE.MathUtils.clamp((time-startTime)/(pitOn?1.45:.91),0,1);
@@ -379,11 +355,13 @@ export function installTourFires(scene,model) {
       const targetPlume=pitOn?fuelLevel():0;
       plume=THREE.MathUtils.damp(plume,targetPlume,targetPlume>plume?1.35:.65,dt);
       if(!pitOn && amount===0 && heat<.006)heat=0;
-      pit?.update(amount,heat,camera.position,time,pulse,weather,plume);
+      pit?.update(amount,heat,camera.position,time,pulse,weather,plume,dt);
+      // A static, fully lit pit can yield to the viewer’s idle scheduler.
+      const changing=!quiet?.matches || targetPlume>0 || Math.abs(heat-amount)>.001 || Math.abs(plume-targetPlume)>.001;
       camera.getWorldDirection(forward);
-      return (hearth && furnaceOn && mode!=='property' && inView(camera,hearth.center,2.4,9,false))
+      return (hearth && furnaceOn && !quiet?.matches && mode!=='property' && inView(camera,hearth.center,2.4,9,false))
         || (pit && ((progress<1 && from!==Number(pitOn))
-          || ((pitOn || heat>.006) && inView(camera,pit.center,5.8,27,mode==='property')))) || false;
+          || (changing && (pitOn || heat>.006) && inView(camera,pit.center,5.8,27,mode==='property')))) || false;
     }
   };
 }

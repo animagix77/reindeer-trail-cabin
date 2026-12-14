@@ -92,7 +92,7 @@ function updateTracks(renderer,source,destination,full){
   input.clearUpdateRanges();
 }
 
-export async function createLakeRenderer({tracks,color,signal,onLost}){
+export async function createLakeRenderer({tracks,spray,color,signal,onLost}){
   const canvas=document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
   canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none';
@@ -124,6 +124,8 @@ export async function createLakeRenderer({tracks,color,signal,onLost}){
     }};
     const scene=makeHill(nativeTracks,{sky:winterSky,snow:snowMaterial,water:(s,x,d)=>winterWater(s,x,d,clock)});
     const sled=plasticSled(color);scene.add(sled);
+    // Share the active ride's dynamic buffer without reparenting the WebGL mesh.
+    const powder=spray.clone();scene.add(powder);
     const camera=new T.PerspectiveCamera(64,1,.04,1100);
     // Compile ahead while the compatibility scene is already interactive.
     camera.position.set(0,3,2);camera.lookAt(0,1,-20);
@@ -141,6 +143,7 @@ export async function createLakeRenderer({tracks,color,signal,onLost}){
       camera.position.copy(sourceCamera.position);camera.quaternion.copy(sourceCamera.quaternion);camera.updateProjectionMatrix();
       sled.position.copy(sourceSled.position);sled.quaternion.copy(sourceSled.quaternion);
       sled.children[0].material.color.copy(sourceSled.children[0].material.color);
+      powder.visible=spray.visible;
       clock.value=reduced?0:now/1000;
       renderer.render(scene,camera);
     }};

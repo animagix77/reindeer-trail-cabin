@@ -44,6 +44,11 @@
     wantsPlayback = film.paused;
     syncPlayback();
   });
+  film.addEventListener('timeupdate', () => {
+    if (film.duration && !reducedMotion.matches) {
+      toggle.style.setProperty('--elapsed', film.currentTime / film.duration);
+    }
+  });
   film.addEventListener('play', updateControl);
   film.addEventListener('pause', updateControl);
   film.addEventListener('playing', () => film.classList.add('has-frame'));

@@ -1,4 +1,4 @@
-export function installWelcome({pause,resume,enter,invite,offline}){
+export function installWelcome({pause,resume,enter,invite,offline,arrival}){
   const get=id=>document.getElementById(id);
   const dialog=get('welcome'),form=get('welcome-form'),start=get('welcome-start');
   const name=get('welcome-name'),avatar=get('welcome-avatar'),feedback=get('welcome-feedback');
@@ -7,31 +7,42 @@ export function installWelcome({pause,resume,enter,invite,offline}){
   let loadState='loading',entered=false,connecting=false;
   if(offline)note.textContent='You’re exploring this saved walkthrough on your own.';
   else if(invite)note.textContent='Friends on this walk can see your hiker’s name.';
+  const routes={
+    outside:'Start on the driveway and follow the path to the cabin or the swings.',
+    hall:'Start in the entry hall. Walk straight ahead to the kitchen and turn left for the living room.',
+    master:'Drag a black handle to slide the bathroom or bedroom door. You can also tap the pine panel or press E.',
+    yard:'Start in the backyard by the fire circle. Look up toward the covered deck.',
+    entry:'Start at the front of the cabin. Climb the wooden steps to the front door.'
+  };
+  const route=dialog.querySelector('.welcome-route');
+  const describe=()=>{route.textContent=routes[arrival()];};
+  window.addEventListener('hashchange',describe);
   function refresh(){
-    identity.hidden=note.hidden=loadState!=='ready'||entered;
-    start.disabled=loadState!=='ready'||connecting||(!entered&&!name.value.trim());
+    note.hidden=loadState!=='ready'||entered;
+    identity.hidden=offline||note.hidden;
+    solo.hidden=offline||note.hidden||connecting;
+    start.disabled=loadState!=='ready'||connecting||(!offline&&!entered&&!name.value.trim());
     start.firstElementChild.textContent=loadState==='error'?'Walkthrough unavailable':
       loadState!=='ready'?'Loading…':connecting?'Starting walkthrough…':entered?'Return to walkthrough':'Start 3D walkthrough';
-    name.disabled=avatar.disabled=connecting;
+    name.disabled=avatar.disabled=offline||entered||connecting;
   }
   function open(){
     if(dialog.open)return;
     if(document.pointerLockElement)document.exitPointerLock();
-    pause();refresh();dialog.showModal();
+    describe();pause();refresh();dialog.showModal();
     get('welcome-title').focus({preventScroll:true});
   }
   async function submit(alone){
     if(entered){dialog.close();return;}
-    const displayName=name.value.trim();
+    const displayName=name.value.trim()||((alone||offline)?'Visitor':'');
     if(loadState!=='ready'||connecting||!displayName)return;
-    connecting=true;solo.hidden=true;feedback.textContent='';refresh();
+    connecting=true;feedback.textContent='';refresh();
     try{
       await enter({name:displayName,avatar:avatar.value},alone||offline);
       entered=true;
       close.hidden=false;dialog.setAttribute('closedby','closerequest');dialog.close();
     }catch(error){
       feedback.textContent=error.message||'Couldn’t connect to the cabin. Please try again.';
-      solo.hidden=false;
     }finally{connecting=false;refresh();}
   }
   name.addEventListener('input',refresh);

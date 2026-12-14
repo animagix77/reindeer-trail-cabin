@@ -61,12 +61,12 @@ export function roomAt(body) {
   // Partition coordinates match Remaining interior.py, including the wider
   // rear portion of the primary bedroom and the unbroken front hall wall.
   if (x < 7.245 && y < 15.25) return 'bunk';
-  if (x < (y < 10.25 ? 21.38 : 23.45) && y < 15.27) return 'primary';
+  if (x < (y < 10.25 ? 21.38 : 21.04) && y < 15.27) return 'primary';
   if (x < 29.04 && y < 10.25) return 'mainBath';
   if (x >= 32.75 && y < 12.49) return 'frontBedroom';
   if (x >= 29.04 && x < 32.75 && y < 10.25) return 'entry';
 
-  if (x >= 20.75 && x < 23.45 && y >= 15.27 && y < 18.15) return null; // enclosed pier
+  if (x >= 20.75 && x < 21.04 && y >= 15.27 && y < 18.15) return null; // enclosed pier
   if (x < 20.89) return 'living';
   return x < 30 ? 'dining' : 'kitchen';
 }
