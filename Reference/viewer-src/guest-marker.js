@@ -48,9 +48,9 @@ function wrap(measure,text){
   return pages;
 }
 
-export function guestMarker(name,id,avatar='man'){
+export function guestMarker(name,id,avatar='man',options){
   const root=new T.Group();root.name='Visitor · '+name;root.visible=false;
-  const hiker=makeHiker(id,avatar);root.add(hiker.root);
+  const hiker=makeHiker(id,avatar,options);root.add(hiker.root);
   const tag=labelSprite(),bubble=labelSprite();
   tag.sprite.name='Visitor name';bubble.sprite.name='Visitor chat';
   root.add(tag.sprite,bubble.sprite);
@@ -76,7 +76,7 @@ export function guestMarker(name,id,avatar='man'){
     };
   }
   sizeLabel(tag,false);sizeLabel(bubble,true);
-  let stride=0,motion=0,pages=[],page=-1,until=0;
+  let pages=[],page=-1,until=0;
   function showPage(index,now){
     page=index;
     const lines=pages[index];draw(bubble,lines,true);
@@ -89,14 +89,9 @@ export function guestMarker(name,id,avatar='man'){
       const message=String(value??'').slice(0,360).trim();if(!message)return;
       pages=wrap(bubble,message);showPage(0,performance.now());
     },
-    update(dt,walking,seated=false){
+    update(dt,walking,seated=false,distance=0,angle=0,near=true){
       const step=Math.min(.20,Math.max(0,Number.isFinite(dt)?dt:0));
-      const goal=walking?1:0;
-      if(seated!==hiker.seated || goal || motion>.001){
-        motion=T.MathUtils.damp(motion,goal,walking?12:15,step);stride+=step*7.6*motion;
-        if(!walking && motion<.002){motion=0;stride=0;}
-        hiker.pose(stride,motion,seated);
-      }
+      const animated=hiker.update(step,walking,seated,distance,angle,near);
       if(page!==-1){
         const now=performance.now();
         while(now>=until && page+1<pages.length)showPage(page+1,until);
@@ -104,7 +99,7 @@ export function guestMarker(name,id,avatar='man'){
           bubble.sprite.material.opacity=Math.min(1,(until-now)/280);
         }
       }
-      return Boolean(goal || motion>.001 || page!==-1);
+      return animated || page!==-1;
     },
     dispose(){hiker.dispose();tag.dispose();bubble.dispose();}
   };

@@ -24,6 +24,25 @@ Choose the 3D walkthrough to arrive on the driveway at golden hour. The walkthro
 - For the basement, follow the driveway past the garage to the paved area beside the back deck. Walk straight down two steps to enter. The half bath sits beside the high windows. The graphite washer-dryer and black-and-yellow shelving are to its right, with the breaker panel by the washer. The doorway beyond the shelf leads to the blue and olive-gray pressure tanks, cartridge filter and separate electric water heater.
 - Walk to the driveway steps to see the blue-capped well casing. Open **Guide → Water notes** to read about the cabin’s private well. With an internet connection you can also see the latest dated groundwater observation from Woodbourne, about 12 miles northeast. The cabin’s own groundwater depth would require an on-site reading. [USGS Woodbourne well](https://waterdata.usgs.gov/monitoring-location/USGS-414525074360601/)
 
+## Drive around Smallwood
+
+Open the web tour at **/tour/#drive** to start a solo drive directly, or select **Drive LC100** by the truck on the driveway or press **V**. The cabin stays open while you take a solo drive. Time and season carry over at departure. Driving starts in snow unless you choose other weather in the cabin or enable local weather. The truck uses the LC100 expedition model and fixed 120 Hz simulation, with tire grip based on the surface beneath each wheel.
+
+- Press **W** to accelerate, **S** to brake and reverse, **A/D** to steer and **Space** for the handbrake. The arrows and touch pedals also work.
+- In snow, use the snowflake button or **N** to cycle through steady, heavy, off and light snowfall. Snow on the ground and tire grip stay the same. With reduced motion the flakes start off.
+- Drag to look around. **C** switches cameras, **H** toggles headlights and **B** toggles engine sound. Stop and release both pedals to select low range with **L** or lock the center differential with **X**.
+- The coral line is a 3.05-mile loop around Mountain Lake. Select the round map or press **M** to pause, see the full town and choose another road. **R** recovers the vehicle on the nearest road. **Esc** closes the map or returns to the cabin.
+- Road centerlines, water and elevations use county, Census and USGS data. Houses beyond the cabin, vegetation, road surfaces and grades are approximations. See [map credits](Website/media/smallwood/credits.txt).
+
+The web tour streams the deer and truck after the cabin opens. Meshy avatars load when other visitors join. The driver sees the road in first person or follows the truck from behind. The standard offline walkthrough stays on the property. For a self-contained driving preview, run the following from the repository root and open **Smallwood-Drive.html** in your browser. The preview starts at the wheel and includes the cabin, LC100, terrain, road atlas and deer. No local server is required.
+
+```sh
+mkdir -p build
+node Reference/viewer-src/build.mjs "Reindeer Trail.glb" build/Smallwood-Drive.html Reference --drive-preview
+```
+
+The town uses a 2 m elevation grid derived from USGS 1 m data, with road profiles and a transition to the authored 1 m cabin surface. After changing the cabin exterior, run **python3 Reference/viewer-src/smallwood/parcel.py** to refresh the driveway and surrounding ground before rebuilding.
+
 ## Winter at the cabin
 
 Select **Snow** to watch it build up outdoors. Pick up the shovel by the garage and click or tap nearby snow to clear a path. Walking sounds follow the ground underfoot, including cleared pavement and fresh snow. Each visitor clears their own path. Walk across fresh snow to leave boot prints. Falling snow gradually fills them in.
@@ -51,6 +70,8 @@ node Reference/viewer-src/build.mjs "build/Reindeer Trail.glb" "build/Explore th
 mkdir -p build/web
 node Reference/viewer-src/build.mjs "build/Reindeer Trail.glb" build/web/index.html Reference --website
 ```
+
+For the character previews, run `node Reference/viewer-src/preview-hikers.mjs` and `node Reference/viewer-src/preview-deer.mjs` after the website build. Serve `build/web` over HTTP and open `/hikers/` or `/deer/`. These reviewers stay local. The website uses the GLBs in `Website/media/characters`.
 
 To refresh the website cutaway from the repository’s updated `Reindeer Trail.glb`, run `python3 "Reference/Export floor plan.py"` before the web build. The exporter uses NumPy, Pillow, and the installed viewer dependencies.
 

@@ -13,7 +13,7 @@ export function installSceneEnvironment({setConditions,share}){
   const timeSwitch=get('local-time'),weatherSwitch=get('local-weather');
   const note=get('local-weather-note'),status=get('local-weather-status'),retry=get('local-weather-retry');
   let manualHour=Number(hour.value),manualWeather=weather.value,liveClock=null;
-  let effectiveWeather=manualWeather,remoteWeather=false,report=null,remoteExpiry;
+  let weatherPicked=false,effectiveWeather=manualWeather,remoteWeather=false,report=null,remoteExpiry;
   function settings(){
     const live=timeSwitch.checked && liveClock;
     return {hour:live?live.hour:manualHour,weather:effectiveWeather,sunDirection:live?live.sunDirection:null};
@@ -67,10 +67,17 @@ export function installSceneEnvironment({setConditions,share}){
   timeSwitch.addEventListener('change',change);
   weatherSwitch.addEventListener('change',change);
   hour.addEventListener('input',()=>{if(!timeSwitch.checked){manualHour=Number(hour.value);change();}});
-  weather.addEventListener('change',()=>{if(!weatherSwitch.checked){manualWeather=weather.value;change();}});
+  weather.addEventListener('change',()=>{if(!weatherSwitch.checked){weatherPicked=true;manualWeather=weather.value;change();}});
   retry.addEventListener('click',()=>source.refreshWeather());
   return {
     settings,
+    // Only the untouched solo drive gets the winter preset. Keep the
+    // cabin's own settings and shared open-house snapshots independent.
+    driveSettings(){
+      const value=settings();
+      if(!weatherPicked&&!weatherSwitch.checked&&!remoteWeather&&value.weather==='clear')value.weather='snow';
+      return value;
+    },
     snapshot(){
       const {hour,weather}=settings();
       const weatherReport=report?{status:report.status,label:report.label||'',observedAt:report.observedAt||null}:null;
@@ -78,7 +85,7 @@ export function installSceneEnvironment({setConditions,share}){
     },
     apply(s,guest){
       // The host requests the airport report once for the group. Each browser keeps its own Eastern clock.
-      remoteWeather=guest;
+      remoteWeather=guest;weatherPicked=true;
       timeSwitch.checked=Boolean(s.localTime);weatherSwitch.checked=Boolean(s.localWeather);
       manualHour=s.manualHour??s.hour;manualWeather=s.manualWeather??s.weather;
       if(!timeSwitch.checked)liveClock=null;
@@ -94,7 +101,7 @@ export function installSceneEnvironment({setConditions,share}){
       const h=settings().hour;
       timeSwitch.checked=weatherSwitch.checked=false;
       manualHour=h>=5 && h<20?22:Math.min(23.75,Math.round(h*4)/4);
-      manualWeather='clear';change();
+      weatherPicked=true;manualWeather='clear';change();
     }
   };
 }

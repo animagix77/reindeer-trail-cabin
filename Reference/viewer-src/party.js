@@ -1,13 +1,16 @@
 import {guestMarker} from './guest-marker.js';
+import {hikerRigs} from './hiker-rig.js';
 import {openTourRoom,readRoom} from './tour-room.js';
 import {validCount} from './room-stock.js';
 
-export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snapshotFuel,applyFuel,addRemoteFuel,showStock,stop,schedule}){
+const poseInterval=160;
+export function installParty({world,loadHiker,reducedMotion,getPose,joined,meet,snapshot,apply,solo,snapshotFuel,applyFuel,addRemoteFuel,showStock,stop,schedule}){
   const get=id=>document.getElementById(id);
   const dialog=get('party'),notice=get('party-status'),rejoin=get('party-rejoin');
   const launchers=Array.from(document.querySelectorAll('button.chat-launch'));
   const details=get('party-details'),share=get('party-link'),log=get('party-log'),input=get('party-input');
   const markers=new Map(),speakerLabels=new Map();
+  const hikers={rigFor:hikerRigs(loadHiker),schedule,reducedMotion};
   const invite=readRoom(),publicRoom=!invite,offline=location.protocol==='file:';
   // Only an aggregate checkpoint is saved on the device. No visitor or room IDs.
   const stockKey='reindeer-trail-woodpile-v1';
@@ -68,7 +71,7 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
       let m=markers.get(guest.id);
       if(m&&(m.name!==guest.name||m.avatar!==guest.avatar)){removeMarker(m);markers.delete(guest.id);m=null;}
       if(!m){
-        m=guestMarker(guest.name,guest.id,guest.avatar);
+        m=guestMarker(guest.name,guest.id,guest.avatar,hikers);
         m.name=guest.name;m.avatar=guest.avatar;markers.set(guest.id,m);world.add(m.root);
       }
       m.displayName=speakerLabels.get(guest.id);
@@ -95,8 +98,15 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
       m.chip.setAttribute('aria-label',m.chip.title);
     }
     m.root.userData.destination=p.view;
-    if(!m.target||Math.hypot(p.x-m.target.x,p.y-m.target.y,p.z-m.target.z)>2)m.root.position.set(p.x,p.y,p.z);
-    m.target=p;m.root.rotation.y=p.yaw;schedule();
+    const jump=!m.target||Math.hypot(p.x-m.target.x,p.y-m.target.y,p.z-m.target.z)>2;
+    if(jump){
+      m.root.position.set(p.x,p.y,p.z);
+      m.root.rotation.y=p.yaw;
+    }
+    // Interpolate over a packet interval. An exponential chase accelerates
+    // every step at packet arrival, then stalls the boots between packets.
+    m.remaining=jump?0:poseInterval/1000;
+    m.target=p;schedule();
   }
   function message(item,history){
     const row=document.createElement('p'),by=document.createElement('strong');by.textContent=speakerLabels.get(item.fromId)||item.from;
@@ -138,7 +148,7 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
             isHost=arrival.isHost;slot=arrival.index;ready=true;hasEntered=true;
             if(isHost)solo();
             if(!arrival.reconnected)joined(arrival);
-            room.move(getPose());clearInterval(pulse);pulse=setInterval(()=>room?.move(getPose()),160);
+            room.move(getPose());clearInterval(pulse);pulse=setInterval(()=>room?.move(getPose()),poseInterval);
             share.value=location.origin+location.pathname+(publicRoom?'':'#driveway?room='+token);
             details.hidden=false;canChat(true);notice.textContent='';reconnecting=false;updateLaunchers();schedule();
             pendingEntry?.resolve();pendingEntry=null;
@@ -193,21 +203,34 @@ export function installParty({world,getPose,joined,meet,snapshot,apply,solo,snap
       if(!ready)return false;
       const local=getPose(),dt=lastTick===null?0:Math.max(0,seconds-lastTick);
       lastTick=seconds;
-      const k=1-Math.exp(-Math.min(.15,dt)*17);
       let animated=false;
       for(const m of markers.values()){
         const t=m.target;
-        m.root.visible=!!t&&t.view!=='property'&&local.view!=='property'&&Math.hypot(local.x-t.x,local.z-t.z)>.38;
-        let walking=false;
+        const range=t?Math.hypot(local.x-t.x,local.z-t.z):0;
+        m.root.visible=!!t&&t.view!=='property'&&local.view!=='property'&&range>.38;
+        let walking=false,distance=0,angle=0;
         if(t){
           const pos=m.root.position;
-          walking=Math.hypot(pos.x-t.x,pos.z-t.z)>.014;
-          if(Math.hypot(pos.x-t.x,pos.y-t.y,pos.z-t.z)>.006){
+          const k=m.remaining>0?Math.min(1,dt/m.remaining):1;
+          m.remaining=Math.max(0,m.remaining-dt);
+          const delta=t.yaw-m.root.rotation.y;
+          const swivel=Math.atan2(Math.sin(delta),Math.cos(delta));
+          m.root.rotation.y+=swivel*k;
+          if(Math.abs(swivel)>.001)animated=true;
+          const dx=t.x-pos.x,dz=t.z-pos.z;
+          const gap=Math.hypot(dx,dz);
+          walking=gap>.006;
+          if(walking){
+            distance=gap*k;
+            const yaw=Math.atan2(-dx,-dz)-m.root.rotation.y;
+            angle=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+          }
+          if(Math.hypot(dx,t.y-pos.y,dz)>.0001){
             pos.x+=(t.x-pos.x)*k;pos.y+=(t.y-pos.y)*k;pos.z+=(t.z-pos.z)*k;
             animated=true;
           }
         }
-        if(m.update(dt,walking&&!t?.seated,Boolean(t?.seated)))animated=true;
+        if(m.update(dt,walking&&!t?.seated,Boolean(t?.seated),distance,angle,m.root.visible&&range<18))animated=true;
       }
       return animated;
     }

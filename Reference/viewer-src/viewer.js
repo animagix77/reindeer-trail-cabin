@@ -1,3 +1,5 @@
+import {drivewayView,installParkedLC100} from './parked-lc100.js';
+import {loadLC100} from './lc100/model.js';
 import {tourAreas,areaFor} from './tour-areas.js';
 import {installEggSwings} from './egg-swings.js';
 import {installCabinSurfaces} from './cabin-surfaces.js';
@@ -42,6 +44,29 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const element = id => document.getElementById(id);
+const hasDrive=CABIN_WEBSITE||CABIN_DRIVE_PREVIEW;
+const driveAddress=()=>hasDrive&&/^#(drive|lc100|smallwood)$/.test(location.hash);
+const directDrive=driveAddress()||(CABIN_DRIVE_PREVIEW&&!location.hash);
+let driveCabin;
+// Object URLs live for the document lifetime and are reused when a drive reopens.
+const embeddedUrls=new Map();
+function mediaUrl(name){
+  if(!CABIN_DRIVE_PREVIEW)return '../media/'+name;
+  if(embeddedUrls.has(name))return embeddedUrls.get(name);
+  const source=element('drive-asset-'+name);
+  if(!source)throw new Error('Missing local drive resource '+name);
+  const text=source.textContent,parts=[];
+  for(let start=0;start<text.length;start+=262144){
+    const chunk=atob(text.slice(start,start+262144)),bytes=new Uint8Array(chunk.length);
+    for(let j=0;j<chunk.length;j++)bytes[j]=chunk.charCodeAt(j);
+    parts.push(bytes);
+  }
+  const types={glb:'model/gltf-binary',jpg:'image/jpeg',png:'image/png',json:'application/json',txt:'text/plain;charset=utf-8'};
+  const type=types[name.split('.').at(-1)]||'application/octet-stream';
+  const url=URL.createObjectURL(new Blob(parts,{type}));
+  embeddedUrls.set(name,url);source.remove();
+  return url;
+}
 // Phone keyboards and browser bars can cover part of the layout viewport.
 const viewport=window.visualViewport;
 if(viewport){
@@ -83,7 +108,7 @@ let flashlight,hallReflections,flashlightOn=false;
 let television,lighting,fires,firewood,woodSplit,ringCenter,grill,wildlife,entryDoors,barnDoors,treeLights,film,surfaces;
 let winterGear,sledHill,roomHotspots,slider,doorMoved=false;
 let renderer,worldActions,updateGrass,updateFallingLeaves,woodlandAir;
-let season,sceneWeather;
+let season,sceneWeather,parked,driveOpen=false;
 let activeView='outside';
 // Positions use glTF Y-up: Blender [x,y,z] maps to [x,z,-y].
 const starts={};
@@ -194,7 +219,7 @@ function usableTarget(target) {
   return target===document.body || target===canvas || target.matches?.('button');
 }
 window.addEventListener('keydown',e=>{
-  if(sledHill?.open || sceneControls.contains(e.target) || party.open || propertyMap.open || welcome.open || waterNotes.open || tourInterface.open || !walking() || !usableTarget(e.target) || e.metaKey||e.ctrlKey||e.altKey || !walkKeys.has(e.code)) return;
+  if(driveOpen || sledHill?.open || sceneControls.contains(e.target) || party.open || propertyMap.open || welcome.open || waterNotes.open || tourInterface.open || !walking() || !usableTarget(e.target) || e.metaKey||e.ctrlKey||e.altKey || !walkKeys.has(e.code)) return;
   e.preventDefault();
   if(worldActions?.seated && e.code!=='ArrowLeft' && e.code!=='ArrowRight')return;
   held.add(e.code);
@@ -310,7 +335,7 @@ function viewFromAddress(){
   const fragment=location.hash.slice(1);
   const name=fragment.split('?')[0];
   const key=areaFor(name) || 'outside';
-  if(fragment && name!==tourAreas[key].slug){
+  if(fragment && name!==tourAreas[key].slug && !driveAddress()){
     history.replaceState(history.state,'','#'+tourAreas[key].slug+fragment.slice(name.length));
   }
   return key;
@@ -340,7 +365,12 @@ function changeView(view) {
 }
 locationPicker.addEventListener('change',()=>chooseView(locationPicker.value));
 window.addEventListener('hashchange',()=>{
-  if(sceneCanRender) changeView(viewFromAddress());
+  if(!sceneCanRender)return;
+  changeView(viewFromAddress());
+  if((CABIN_WEBSITE||CABIN_DRIVE_PREVIEW)&&driveAddress()&&driveCabin&&!driveOpen&&!party.invite&&!sledHill?.open){
+    if(welcome.open)welcome.enterSolo().then(()=>{if(!welcome.open)enterDrive(driveCabin);});
+    else if(!document.querySelector('dialog[open]'))enterDrive(driveCabin);
+  }
 });
 function reset() {
   roomHotspots?.reset();
@@ -437,7 +467,8 @@ const propertyMap=installPropertyMap({
   visit:chooseView, resume(){if(sceneCanRender) schedule();}
 });
 const party=installParty({
-  world,schedule,
+  world,schedule,reducedMotion,
+  loadHiker:CABIN_WEBSITE?name=>new GLTFLoader().loadAsync('../media/characters/'+name+'.glb'):null,
   stop:stopWalking,
   getPose(){
     const round=n=>Math.round(n*100)/100;
@@ -448,7 +479,7 @@ const party=installParty({
   joined({index,people}){
     // Preserve the entrance chosen on the website when joining the room.
     const area=viewFromAddress();
-    history.replaceState(null,'','#'+tourAreas[area].slug+party.suffix);
+    if(!driveAddress())history.replaceState(null,'','#'+tourAreas[area].slug+party.suffix);
     changeView(area);
     if(!body)return;
     // Spread arrivals across the same grade, leaving a full stride between visitors.
@@ -508,6 +539,7 @@ const waterNotes=installWaterNotes({
   resume(){if(sceneCanRender)schedule();}
 });
 const welcome=installWelcome({
+  drive:hasDrive,
   arrival:viewFromAddress,
   pause:stopWalking,
   resume(){if(sceneCanRender) schedule();},
@@ -521,7 +553,7 @@ const tourInterface=installTourInterface({
   isOutside:()=>outdoorsFloor(body?.label)
 });
 function render(firstFrame=false){
-  if(!sceneCanRender || sledHill?.open || (firstFrame!==true && (propertyMap.open || welcome.open || waterNotes.open || tourInterface.open)))return;
+  if(!sceneCanRender || driveOpen || sledHill?.open || (firstFrame!==true && (propertyMap.open || welcome.open || waterNotes.open || tourInterface.open)))return;
   const seconds=performance.now()/1000;
   const outside=outdoorsFloor(body?.label);
   lighting?.update(camera.position,activeView,seconds,camera,outside,body?.label);
@@ -544,6 +576,7 @@ function render(firstFrame=false){
   const animateGrill=grill?.update(camera,activeView,seconds);
   const animateDeer=wildlife?.update(camera,activeView,seconds);
   worldActions?.update();
+  parked?.update();
   roomHotspots?.update(doorMoved);
   doorMoved=false;
   hallReflections?.update(camera,walking(),seconds,lighting?.daylight??1);
@@ -628,6 +661,11 @@ async function show() {
     walkSpace.add(object,helper.name);
     helper.visible=false;
   });
+  if(hasDrive && starts.outside){
+    const anchor=new THREE.Vector3().fromArray(starts.outside.eye);
+    anchor.y-=STANDING_EYE_HEIGHT;
+    starts.outside=drivewayView(walkSpace,anchor);
+  }
   // The camera starts are stored with the geometry so they follow changes to the floor plan.
   for(const key of Object.keys(tourAreas)){
     const eye=gltf.scene.getObjectByName('TourEye_'+key);
@@ -676,7 +714,7 @@ async function show() {
     invalidateShadows:()=>{renderer.shadowMap.needsUpdate=true;doorMoved=true;},
     reducedMotion,schedule,getBody:()=>body,neighbors:party.neighbors
   });
-  walkSpace.dynamicBlocker=(x,z,y)=>woodSplit.blocksStep(x,z,y)||barnDoors.blocked(x,z,y);
+  walkSpace.dynamicBlocker=(x,z,y)=>woodSplit.blocksStep(x,z,y)||barnDoors.blocked(x,z,y)||!!parked?.blocked(x,z,y);
   grill=installGrill(world,gltf.scene,activities.setGrill);
   television=installSmartTV(gltf.scene,schedule);
   sledHill=installSledHill(renderer,()=>{
@@ -745,6 +783,73 @@ async function show() {
   element('views').hidden=false;
   element('tour-controls').hidden=false;
   loading.ready();
+  if(CABIN_WEBSITE||CABIN_DRIVE_PREVIEW){
+    driveCabin=gltf.scene;
+    // Neither optional model blocks first paint. The lightweight resident
+    // herd is retained if the textured deer cannot be streamed.
+    new GLTFLoader().loadAsync(mediaUrl('characters/doe.glb')).then(rig=>{
+      wildlife.useRiggedDeer(rig);schedule();
+    }).catch(error=>console.warn('Using resident herd',error));
+    loadLC100(mediaUrl('drive/lc100.glb')).then(vehicle=>{
+      element('guide-drive')?.removeAttribute('hidden');
+      parked=installParkedLC100({vehicle,world,space:walkSpace,camera,canvas,getBody:()=>body,
+        enterDrive:()=>enterDrive(gltf.scene),schedule,visibleFromCamera:worldActions.visibleFromCamera,
+        available:()=>!driveOpen&&!sledHill?.open&&!worldActions.seated&&!woodSplit.equipped&&
+          !winterGear.equipped&&!firewood.state?.held&&!activities.offeringFood});
+      renderer.shadowMap.needsUpdate=true;schedule();
+    }).catch(error=>console.warn('Driveway vehicle unavailable',error));
+    if(directDrive&&!party.invite&&activeView==='outside'){
+      await welcome.enterSolo();
+      if(!welcome.open)void enterDrive(gltf.scene);
+    }
+  }
+}
+async function enterDrive(cabin){
+  if(driveOpen)return;
+  driveOpen=true;
+  stopWalking();
+  const sound=element('scene-sound').getAttribute('aria-checked')==='true';
+  const ambient=element('scene-sound').dataset.state==='on';
+  if(ambient)woodland.enable(false);
+  const panel=document.createElement('dialog');
+  panel.id='smallwood';
+  panel.className='sw-boot';
+  panel.setAttribute('aria-label','Drive the Land Cruiser in Smallwood');
+  panel.style.cssText='padding:0;border:0;color:#faf3df;background:#142e27';
+  panel.innerHTML='<div class="sw-loading"><span class="sw-tag">The Reindeer Trail &nbsp; / &nbsp; LC100</span><h2>Smallwood</h2><p role="status">Loading the drive…</p><button type="button">Back to cabin</button></div>';
+  panel.querySelector('button').onclick=()=>panel.close();
+  document.body.appendChild(panel);
+  const controller=new AbortController();
+  panel.addEventListener('close',()=>{
+    controller.abort();panel.remove();driveOpen=false;
+    if(driveAddress())history.replaceState(history.state,'','#driveway');
+    if(ambient)woodland.enable(true);
+    canvas.focus({preventScroll:true});renderer.shadowMap.needsUpdate=true;schedule();
+  },{once:true});
+  panel.showModal();
+  try{
+    const {driveSmallwood}=await import('./smallwood-drive.js');
+    if(!panel.open)return;
+    const {hour,weather}=sceneControls.driveConditions();
+    await driveSmallwood(panel,{cabin,hour,weather,season,daylight:lighting.daylight,
+      truckUrl:mediaUrl('drive/lc100.glb'),
+      assetUrl:CABIN_DRIVE_PREVIEW?file=>mediaUrl('smallwood/'+file):null,
+      sunDirection:lighting.sun.position.clone().sub(lighting.sun.target.position).normalize(),
+      reduced:reducedMotion.matches,sound,signal:controller.signal});
+  }catch(error){
+    if(!panel.open)return;
+    console.error(error);
+    controller.abort();
+    panel.className='sw-boot';
+    panel.innerHTML='<div class="sw-loading" role="alert"><h2>Drive paused</h2><p></p><div><button type="button">Reload drive</button> <button type="button">Back to cabin</button></div></div>';
+    panel.querySelector('p').textContent=error instanceof TypeError||/fetch|load|Smallwood|import/i.test(error.message)
+      ?'The driving files didn’t load. Check the connection and try again.'
+      :'The 3D scene couldn’t start. Close other 3D tabs and try again.';
+    const [retry,back]=panel.querySelectorAll('button');
+    retry.onclick=()=>{history.replaceState(history.state,'','#drive');location.reload();};
+    back.onclick=()=>panel.close();
+    retry.focus();
+  }
 }
 show().catch(error=>{
   console.error(error);

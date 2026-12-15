@@ -109,12 +109,20 @@ test('scene controls restore manual settings, share the host report, and follow 
   const env=installSceneEnvironment({setConditions:s=>applied=s,share:()=>shares++});
   t.after(()=>{env.apply({hour:17.5,weather:'clear'},false);delete globalThis.document;delete globalThis.window;});
 
+  assert.equal(env.driveSettings().weather,'snow','driving starts in snow');
+  assert.equal(env.settings().weather,'clear','the walking scene remains clear');
+  assert.equal(env.snapshot().weather,'clear','no snow override sent to guests');
+  weather.value='cloudy';weather.dispatchEvent(new Event('change'));
+  assert.equal(env.driveSettings().weather,'cloudy');
+  weather.value='clear';weather.dispatchEvent(new Event('change'));
+  assert.equal(env.driveSettings().weather,'clear','honour a deliberate return to clear');
   hour.value='11.25';hour.dispatchEvent(new Event('input'));
   weather.value='snow';weather.dispatchEvent(new Event('change'));
   sourceTime.toggle();sourceWeather.toggle();
   assert(hour.disabled && weather.disabled);assert.match(clock.value,/11:59 PM EST/);
   assert.equal(env.snapshot().hour,23+59/60);assert.equal(applied.sunDirection.length,3);
   await observe(requests[0],'Rain');assert.equal(applied.weather,'rain');
+  assert.equal(env.driveSettings().weather,'rain');
   const sharesBeforeMidnight=shares;t.mock.timers.tick(60000);
   assert.equal(env.snapshot().hour,0);assert.match(clock.value,/12:00 AM EST/);assert.equal(shares,sharesBeforeMidnight);
   sourceTime.toggle();assert.equal(applied.hour,11.25);assert.equal(applied.sunDirection,null);
@@ -141,5 +149,6 @@ test('scene controls restore manual settings, share the host report, and follow 
   assert.equal(requests.length,4);env.stargaze();assert(requests[3].signal.aborted);
   await observe(requests[3],'Heavy Snow');
   assert.deepEqual(applied,{hour:22,weather:'clear',sunDirection:null});
+  assert.deepEqual(env.driveSettings(),applied);
   assert(!hour.disabled && !weather.disabled && !sourceTime.checked && !sourceWeather.checked);
 });

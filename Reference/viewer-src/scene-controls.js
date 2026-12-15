@@ -39,7 +39,7 @@ export function installSceneControls({setConditions,share,setFurnace,setFirePit,
     }
   }
   function unlock(event) {
-    if(!wantsSound || soundStateName!=='ready' || !event.isTrusted ||
+    if(event.target?.closest?.('#smallwood') || !wantsSound || soundStateName!=='ready' || !event.isTrusted ||
        event.composedPath().includes(sound) || navigator.userActivation?.isActive===false)return;
     void changeSound(true);
   }
@@ -67,7 +67,7 @@ export function installSceneControls({setConditions,share,setFurnace,setFirePit,
   get('scene-stars').addEventListener('click',environment.stargaze);
   return {
     contains:target=>panel.contains(target),
-    conditions:environment.settings,solo:environment.solo,
+    conditions:environment.settings,driveConditions:environment.driveSettings,solo:environment.solo,
     snapshot(){return {...environment.snapshot(),furnace:furnaceOn,fire:burning};},
     apply(s,guest){
       environment.apply(s,guest);

@@ -1,0 +1,20 @@
+Smallwood, New York · Drive scene
+
+The street centerlines and names come from the Sullivan County 911 Addressing Data, J.D. Stone, Sullivan County ITS, GIS Program.
+https://gis.sullivanny.us/arcgis/rest/services/911_Addressing_Data/MapServer/1
+
+Building locations and dimensions are simplified from NYS Building Footprints, NYS ITS Geospatial Services, NYSERDA and Sullivan County Real Property Tax Services. Local source dated 2010.
+https://www.arcgis.com/home/item.html?id=a6bbc64e38f04c1c9dfa3c2399f536c4
+https://services6.arcgis.com/EbVsqZ18sv1kVJ3k/arcgis/rest/services/NYS_Building_Footprints/FeatureServer/2
+
+The Smallwood CDP boundary, water features and waterbody names come from the U.S. Census Bureau 2025 TIGER/Line PLACE and AREAWATER files.
+https://www2.census.gov/geo/tiger/TIGER2025/PLACE/tl_2025_36_place.zip
+https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_36105_areawater.zip
+
+Terrain, lake levels and detailed shorelines are derived from the U.S. Geological Survey 3D Elevation Program 1 m DEM, NY_FEMAR2_Central_2018_D19. Each 2 m terrain grid vertex averages the surrounding four 1 m cells. Simulated roads and the driveway have separately modeled grades.
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NY_FEMAR2_Central_2018_D19/TIFF/USGS_1M_18_x51y462_NY_FEMAR2_Central_2018_D19.tif
+
+The immediate surroundings of the cabin reuse tree-top estimates derived from the USGS 3DEP NY_FEMAR2_Central_2018_D19 lidar point cloud.
+https://www.sciencebase.gov/catalog/item/63b78e67d34e92aad3cb3e60
+
+Roads are clipped to the census boundary plus an approximately 155 m margin. Road widths, markings, pavement, buildings other than the modeled cabin, trees, vegetation and weather are artistic approximations. This virtual tour does not establish road conditions, access rights or public access to private property. For entertainment only.

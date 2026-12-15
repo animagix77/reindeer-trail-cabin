@@ -28,6 +28,10 @@
 !/Reference/Woodland context/Hardwood silhouettes.png
 !/Reference/viewer-src/
 !/Reference/viewer-src/*.js
+!/Reference/viewer-src/lc100/
+!/Reference/viewer-src/lc100/**
+!/Reference/viewer-src/smallwood/
+!/Reference/viewer-src/smallwood/**
 !/Reference/viewer-src/*.mjs
 !/Reference/viewer-src/*.css
 !/Reference/viewer-src/package.json

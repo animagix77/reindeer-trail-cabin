@@ -1,6 +1,7 @@
 {
   "type": "module",
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "cannon-es": "0.20.0",
     "esbuild": "0.28.2",
     "peerjs": "1.5.5",

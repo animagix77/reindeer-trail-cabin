@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {STANDING_EYE_HEIGHT} from './walking.js';
 import {makeDeer,makeFoodTemplates,makeOfferingHand} from './wildlife-model.js';
+import {makeRiggedDeer} from './deer-animation.js';
 import {createThrowColliders} from './throw-colliders.js';
 import {createThrowMotion} from './toss-motion.js';
 
@@ -210,6 +211,34 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
       lower:.12,chew:0,eat:0,change:2+i,abandon:Infinity,stanceAngle:null,lockKey:null,lastPose:-1,
       shy:[.20,.92,.58][i],trust:0,fleeUntil:0,waryUntil:0,calmUntil:0,replan:0,alarmAt:-10,noticeUntil:0});
   }
+  // Keep the same actor transforms, terrain graph and pending feedings if
+  // a downloaded skin becomes available partway through a visit.
+  function useRiggedDeer(gltf,variants){
+    if(!gltf?.scene?.isObject3D || !gltf.animations?.length)return false;
+    variants??=gltf.scene.getObjectByName('Antlers')?['doe','yearling','buck']:['doe','yearling'];
+    const pending=[];
+    try{
+      for(const [id,variant] of ['doe','buck','yearling'].entries()){
+        if(!variants.includes(variant))continue;
+        pending.push([herd[id],makeRiggedDeer(gltf,variant,id*2)]);
+      }
+    }catch(error){
+      console.warn('Keeping the resident herd.',error);
+      return false;
+    }
+    for(const [d,rig] of pending){
+      d.object.traverse(node=>{
+        if(node.isSkinnedMesh){
+          node.skeleton.dispose();
+          if(!d.model)node.geometry.dispose(); // Generated skin belongs to this deer alone.
+        }
+      });
+      d.object.clear().add(rig.model);
+      Object.assign(d,rig);
+      d.lastPose=-1;
+    }
+    return pending.length>0;
+  }
   const to=V(),forward=V(),right=V(),offering=V(),muzzle=V(),handForward=V();
   let near=false,holding=null,handOwner=null,heldMesh=null,blockedTime=0,message='Choose food and stand still. Let the deer come to you.',clock=null,time=0,nextId=0;
   let still=0,visitorSpeed=0,lastVisitor=null;
@@ -238,7 +267,7 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
     // ground. A yearling can reach a different height from a standing buck.
     if(handOwner){
       const close=1-T.MathUtils.smoothstep(horizontal(handOwner.p,offering),1.2,2.6);
-      const reach=handOwner.p.y+handOwner.object.scale.y*1.17;
+      const reach=handOwner.p.y+handOwner.object.scale.y*(handOwner.mouthHeight??1.17);
       offering.y=T.MathUtils.lerp(offering.y,Math.min(offering.y,reach),close);
     }
     palm.position.copy(offering);palm.rotation.y=Math.atan2(-forward.x,-forward.z);
@@ -314,13 +343,14 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
     const h=range.ground(target.x,target.z)??d.p.y;
     for(const offset of [0,.44,-.44,.88,-.88,1.5,-1.5,2.2,-2.2,Math.PI]){
       const a=theta+offset,s=Math.sin(a),c=Math.cos(a),scale=d.object.scale.y;
-      let pose=mouthPose(scale,target.y-h),x,z,y;
+      const contact=d.mouthPose??mouthPose;
+      let pose=contact(scale,target.y-h),x,z,y;
       // On a slope the hoof height depends on the reach of the lowered neck.
       // Solve those together before asking the animal to stop and eat.
       for(let i=0;i<4;i++){
         x=target.x-s*pose.reach;z=target.z-c*pose.reach;y=range.safeGround(x,z);
         if(y===null)break;
-        pose=mouthPose(scale,target.y-y);
+        pose=contact(scale,target.y-y);
       }
       if(y===null)continue;
       const heightError=y+pose.height-target.y;
@@ -521,7 +551,7 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
         turn=clamp(wrap(Math.atan2(visitor.x-d.p.x,visitor.z-d.p.z)-d.yaw),-.7,.7);
       }else{
         browse(d,dt);
-        if(d.speed<.09&&d.chew<=0)lower=.91*clamp((Math.sin(time*.75+d.id*2.75)+.45)*1.9,0,1);
+        if(d.speed<.09&&d.chew<=0)lower=(d.model?1:.91)*clamp((Math.sin(time*.75+d.id*2.75)+.45)*1.9,0,1);
         if(d.speed<.1&&near)turn=clamp(wrap(Math.atan2(camera.position.x-d.p.x,camera.position.z-d.p.z)-d.yaw),-.67,.67);
       }
       d.lower=damp(d.lower,lower,arrived?4:2.8,dt);
@@ -530,7 +560,7 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
       if(arrived || (set.visible && (detailed || time-d.lastPose>=.12))){
         const poseDt=d.lastPose<0?dt:Math.min(.2,time-d.lastPose);d.lastPose=time;
         d.pose(time,d.stride,d.speed,d.lower,d.chew>0||d.eat>.2?1:0,turn,d.fleeUntil>time,alert,cautious,motion?.matches);
-        d.shadow.position.copy(d.p);d.shadow.position.y+=.017;d.fitHooves(range.ground,d.shadow,poseDt);
+        d.shadow.position.copy(d.p);d.shadow.position.y+=.017;d.fitHooves(range.ground,d.shadow,poseDt,arrived?target:null);
       }
       if(arrived){
         d.muzzle.getWorldPosition(muzzle);
@@ -541,5 +571,5 @@ export function installWildlife(scene,space,camera,{onChange=()=>{},colliders=cr
     return set.visible;
   }
   notify();
-  return {view,hold,toss,refill,update};
+  return {view,hold,toss,refill,update,useRiggedDeer};
 }

@@ -1,5 +1,5 @@
 export const tourAreas={
-  outside:{label:'Driveway',slug:'driveway',aliases:['property','well','well-casing','splitting','wood-splitting']},
+  outside:{label:'Driveway',slug:'driveway',aliases:['drive','smallwood','lc100','property','well','well-casing','splitting','wood-splitting']},
   entry:{label:'Front of house',slug:'front-of-house',aliases:['front-entry','path','front-path']},
   yard:{label:'Back yard',slug:'back-yard',aliases:['fire-pit','porch','covered-porch','grill','deck-grill',
     'cook','grilling','wood','woodpile','deer','backyard-deer','stars','stargazing']},

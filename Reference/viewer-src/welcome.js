@@ -1,4 +1,4 @@
-export function installWelcome({pause,resume,enter,invite,offline,arrival}){
+export function installWelcome({pause,resume,enter,invite,offline,arrival,drive=false}){
   const get=id=>document.getElementById(id);
   const dialog=get('welcome'),form=get('welcome-form'),start=get('welcome-start');
   const name=get('welcome-name'),avatar=get('welcome-avatar'),feedback=get('welcome-feedback');
@@ -8,7 +8,7 @@ export function installWelcome({pause,resume,enter,invite,offline,arrival}){
   if(offline)note.textContent='You’re exploring this saved walkthrough on your own.';
   else if(invite)note.textContent='Friends on this walk can see your hiker’s name.';
   const routes={
-    outside:'Start on the driveway and follow the path to the cabin or the swings.',
+    outside:drive?'Walk up to the cabin or select Drive LC100 to explore Smallwood.':'Start on the driveway and follow the path to the cabin or the swings.',
     hall:'Start in the entry hall. Walk straight ahead to the kitchen and turn left for the living room.',
     master:'Drag a black handle to slide the bathroom or bedroom door. You can also tap the pine panel or press E.',
     yard:'Start in the backyard by the fire circle. Look up toward the covered deck.',
@@ -61,5 +61,5 @@ export function installWelcome({pause,resume,enter,invite,offline,arrival}){
     resume();
   });
   open();
-  return {get open(){return dialog.open;},setLoadState(state){loadState=state;refresh();}};
+  return {enterSolo:()=>submit(true),get open(){return dialog.open;},setLoadState(state){loadState=state;refresh();}};
 }

@@ -18,6 +18,12 @@ jobs:
           node-version: 22
       - run: npm ci --prefix Reference/viewer-src
       - run: node --test Reference/viewer-src/check-open-house.mjs Reference/viewer-src/check-loading.mjs Reference/viewer-src/check-splitting.mjs Reference/viewer-src/check-split-fracture.mjs Reference/viewer-src/check-split-physics.mjs Reference/viewer-src/check-wood-throw.mjs Reference/viewer-src/check-cabin-carol.mjs Reference/viewer-src/check-motion-floodlights.mjs Reference/viewer-src/check-local-conditions.mjs Reference/viewer-src/check-smallwood-season.mjs Reference/viewer-src/check-groundwater.mjs Reference/viewer-src/check-winter.mjs Reference/viewer-src/check-sled-motion.mjs Reference/viewer-src/check-sled-tracks.mjs
+      - run: >-
+          node --test Reference/viewer-src/check-parked-lc100.mjs
+          Reference/viewer-src/check-drive-map.mjs Reference/viewer-src/check-drive-view.mjs
+          Reference/viewer-src/check-drive-grade.mjs Reference/viewer-src/check-drive-snow.mjs
+          Reference/viewer-src/lc100/check-lc100.mjs Reference/viewer-src/smallwood/check*.mjs
+          Reference/viewer-src/check-hiker-rig.mjs Reference/viewer-src/check-deer-animation.mjs
       - run: node Reference/viewer-src/check-geometry.mjs "Reindeer Trail.glb"
       - run: node Reference/viewer-src/check-wildlife.mjs "Reindeer Trail.glb"
       - run: mkdir -p public

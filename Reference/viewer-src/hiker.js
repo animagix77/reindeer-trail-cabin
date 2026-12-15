@@ -1,9 +1,10 @@
 import * as T from 'three';
+import {riggedHiker} from './hiker-rig.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Geometry is authored in metres, looking down -Z. Bake each articulated
 // part into one vertex-coloured mesh so a full party is inexpensive to draw.
-export function makeHiker(id,avatar){
+export function makeHiker(id,avatar,{rigFor,schedule=()=>{},reducedMotion}={}){
   const woman=String(avatar).toLowerCase()==='woman';
   let seed=0;for(const c of String(id))seed=(seed*31+c.charCodeAt(0))>>>0;
   const skin=['#c58a62','#a66c4c','#dcab83','#8c5d45','#bc856a','#e4b894'][seed%6];
@@ -132,9 +133,17 @@ export function makeHiker(id,avatar){
     const g=mergeGeometries(parts,false);for(const p of parts)p.dispose();geometries.push(g);
     const mesh=new T.Mesh(g,material);mesh.receiveShadow=true;bone.add(mesh);
   }
-  let seated=false;
+  let seated=false,disposed=false,rig=null,stride=0,motion=0;
   function pose(phase,motion,sit=false){
     seated=sit;
+    if(rig){
+      body.visible=sit&&!rig.canSit;
+      rig.root.visible=!body.visible;
+      if(!body.visible){
+        rig.update(0,false,sit,0,0,false,true);
+        return;
+      }
+    }
     const wave=Math.sin(phase);
     body.position.y=sit?-.43:.014*motion*(1-Math.cos(2*phase));
     body.rotation.z=.023*wave*motion;head.rotation.y=-.032*wave*motion;
@@ -153,5 +162,39 @@ export function makeHiker(id,avatar){
     }
   }
   pose(0,0);
-  return {root,get height(){return root.scale.y*(seated?1.36:1.79);},get seated(){return seated;},pose,dispose(){for(const g of geometries)g.dispose();material.dispose();}};
+  // The local hiker remains visible during decoding. A visitor may leave
+  // while a second guest is waiting for the same shared download.
+  const ready=rigFor?rigFor(avatar).then(asset=>{
+    if(disposed || !asset)return false;
+    rig=riggedHiker(asset,seed);
+    root.add(rig.root);pose(0,0,seated);
+    schedule();
+    return true;
+  }).catch(()=>{
+    rig?.dispose();rig=null;body.visible=true;
+    return false;
+  }):Promise.resolve(false);
+  function update(step,walking,sit,distance=0,angle=0,near=true){
+    if(rig && (!sit||rig.canSit)){
+      const immediate=body.visible||reducedMotion?.matches;
+      body.visible=false;rig.root.visible=true;seated=sit;
+      return rig.update(step,walking,sit,distance/root.scale.y,angle,near&&!reducedMotion?.matches,immediate);
+    }
+    const goal=walking?1:0;
+    if(seated!==sit || goal || motion>.001){
+      motion=T.MathUtils.damp(motion,goal,walking?12:15,step);stride+=step*7.6*motion;
+      if(!walking && motion<.002){motion=0;stride=0;}
+      pose(stride,motion,sit);
+    }
+    return Boolean(goal||motion>.001);
+  }
+  function dispose(){
+    disposed=true;rig?.dispose();
+    for(const g of geometries)g.dispose();
+    material.dispose();
+  }
+  return {
+    root,get height(){return root.scale.y*(rig?.root.visible?rig.height:seated?1.36:1.79);},
+    get seated(){return seated;},pose,update,ready,dispose
+  };
 }

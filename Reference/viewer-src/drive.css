@@ -1,0 +1,117 @@
+#smallwood{
+  --rim:clamp(16px,3vw,45px);--glass:rgba(18,39,33,.86);--cream:#faf4e5;
+  --sw-line:#f4e5c54d;--sw-gold:#f2c58d;
+  width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;overflow:hidden;
+  color:var(--cream);font:550 .91rem/1.3 var(--sans);user-select:none;touch-action:none;
+}
+#smallwood .sw-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  background:radial-gradient(ellipse at 50% 105%,#38574b,#152e26 74%);color:var(--cream)}
+#smallwood .sw-loading h2{font:400 clamp(3.6rem,8vw,7rem)/1 var(--serif);margin:.25em 0 .1em}
+#smallwood .sw-loading p{color:var(--sw-gold);margin:1rem 0 1.8rem}
+#smallwood .sw-loading button{padding-inline:18px}
+#smallwood.sw-boot .sw-hud{visibility:hidden}
+#smallwood #road-view,#smallwood .drive-shade{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#smallwood #road-view{cursor:grab}
+#smallwood #road-view:active{cursor:grabbing}
+#smallwood .drive-shade{pointer-events:none;background:linear-gradient(#06171180,transparent 22%,transparent 65%,#06171175)}
+#smallwood header{position:absolute;top:max(var(--rim),env(safe-area-inset-top));left:var(--rim);right:var(--rim);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+#smallwood .sw-tag{font-size:.69rem;letter-spacing:.175em;text-transform:uppercase;font-weight:650}
+#smallwood h1,#smallwood h2{font:400 clamp(2.15rem,3.6vw,3.9rem)/1.04 var(--serif);margin:5px 0 0;letter-spacing:-.02em}
+#smallwood header>div{text-shadow:0 1px 12px #06171197}
+#smallwood nav,#smallwood aside>div,#smallwood .sw-drive{display:flex;align-items:center;gap:6px;pointer-events:auto}
+#smallwood nav{background:none;padding:0;border:none;border-radius:0;box-shadow:none;flex-wrap:nowrap}
+#smallwood button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:1px solid var(--sw-line);border-radius:6px;background:var(--glass);color:var(--cream);font:600 .85rem/1 var(--sans);padding:6px;touch-action:manipulation}
+#smallwood button[hidden]{display:none}
+#smallwood button[data-action=snow]{position:relative;padding-bottom:6px}
+#smallwood button[data-action=snow]::after{
+  content:"";position:absolute;left:50%;bottom:5px;width:18px;height:3px;
+  transform:translateX(-50%);background:linear-gradient(to right,currentColor calc(6px * var(--flakes)),transparent 0);
+  mask:radial-gradient(circle,currentColor 1.35px,transparent 1.6px) 0 0/6px 3px;
+}
+#smallwood button svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px}
+#smallwood button:focus-visible{outline:3px solid white;outline-offset:2px}
+#smallwood button:is(:active,[aria-pressed=true]){background:var(--sw-gold);color:#122c24}
+#smallwood button:is([data-action=exit],[data-action=home],[data-action=resume]){padding-inline:16px}
+#smallwood button:is([data-action=exit],[data-action=resume]){background:var(--cream);color:#122c24;margin-left:6px}
+@media(hover:hover){#smallwood button:hover{border-color:var(--sw-gold);box-shadow:0 0 0 1px var(--sw-gold)}}
+#smallwood .sw-turn{position:absolute;left:var(--rim);top:max(calc(var(--rim) + 91px),calc(env(safe-area-inset-top) + 91px));padding:10px 14px;
+  background:var(--glass);border-left:3px solid #ff8868;border-radius:4px;font-weight:600;pointer-events:none}
+#smallwood.atlas .sw-turn{display:none}
+#smallwood aside,#smallwood .sw-dash,#smallwood .sw-guide,#smallwood .sw-pads{
+  position:absolute;bottom:max(var(--rim),calc(8px + env(safe-area-inset-bottom)))}
+#smallwood aside{left:var(--rim);text-align:center}
+#smallwood:not(.atlas) aside>:not(button){display:none}
+#smallwood [data-action=map]{width:clamp(123px,12vw,178px);aspect-ratio:1;border-radius:50%;padding:0;overflow:hidden;border:2px solid #fbebc980;box-shadow:0 5px 20px #0a130e40}
+#smallwood [data-action=map] canvas{display:block;width:100%;height:100%}
+#smallwood .sw-dash{right:var(--rim);padding:9px 13px 10px;border:1px solid var(--sw-line);border-radius:8px;background:var(--glass);font-variant-numeric:tabular-nums}
+#smallwood .sw-readout{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#smallwood .sw-readout b{font:400 3.35rem/1 var(--serif)}
+#smallwood .sw-readout div{display:grid;gap:3px;text-align:right}
+#smallwood .sw-readout span{font-size:.64rem;font-weight:600;letter-spacing:.12em}
+#smallwood .sw-readout strong{color:var(--sw-gold)}
+#smallwood .sw-meter{height:3px;margin:8px 0 5px;background:#f5e9ce3b}
+#smallwood .sw-meter i{display:block;height:100%;transform-origin:left;background:var(--sw-gold)}
+#smallwood .sw-drive button{background:transparent;font-size:.74rem;border:0;min-height:34px}
+#smallwood .sw-drive button[aria-pressed=true]{background:var(--sw-gold);color:#122c24}
+#smallwood .sw-guide,#smallwood .sw-note{left:50%;transform:translateX(-50%);padding:13px 17px;border:1px solid var(--sw-line);border-radius:7px;background:var(--glass);font-size:.81rem;white-space:nowrap}
+#smallwood .sw-guide{display:flex;gap:18px;align-items:center}
+#smallwood kbd{font:inherit;font-size:.72rem;min-width:22px;display:inline-block;padding:3px 4px;text-align:center;border:1px solid var(--sw-line);border-radius:4px;color:var(--sw-gold)}
+#smallwood .sw-note{position:absolute;top:21%;font-size:.95rem;max-width:95vw;white-space:normal;text-align:center}
+#smallwood .sw-pads{display:none;left:var(--rim);right:var(--rim);gap:7px}
+#smallwood .sw-pads button{width:clamp(52px,14vw,68px);height:clamp(54px,15vw,70px);border-radius:13px;touch-action:none;-webkit-touch-callout:none;font-size:1.25rem}
+#smallwood .sw-pads button[data-pad=hold]{margin-inline:auto;width:44px}
+#smallwood .sw-pads button[data-pad=gas]{background:#f7dfafeb;color:#142e27}
+#smallwood.atlas .drive-shade{background:#081913b5;backdrop-filter:blur(4px);pointer-events:auto}
+#smallwood.atlas :is(header,.sw-pads,.sw-dash,.sw-guide){display:none}
+#smallwood.atlas aside{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);display:grid;justify-items:center;grid-gap:10px;min-width:min(400px,95vw)}
+#smallwood.atlas h2{font-size:2.2rem;margin:0}
+#smallwood.atlas [data-action=map]{width:min(88vw,calc(100dvh - 230px),550px);border-radius:9px;cursor:crosshair}
+#smallwood.atlas p{margin:0;line-height:1.5;font-size:.88rem}
+#smallwood.atlas em{font:600 .9rem var(--sans);color:#ff9c7f}
+#smallwood.atlas a{color:var(--cream);font-size:.78rem}
+@media(max-width:935px){#smallwood .sw-guide{gap:8px;font-size:.76rem}#smallwood .sw-guide span:nth-last-child(-n+2){display:none}}
+@media(pointer:coarse),(max-width:670px){
+  #smallwood{--rim:12px}
+  #smallwood .sw-pads{display:flex}
+  #smallwood .sw-guide{display:none}
+  #smallwood:not(.atlas) aside,#smallwood .sw-dash{bottom:calc(clamp(54px,15vw,70px) + 24px + env(safe-area-inset-bottom))}
+  #smallwood [data-action=map]{width:108px}
+  #smallwood .sw-note{top:26%;width:max-content;font-size:.83rem}
+  #smallwood .sw-dash{padding:6px 8px}
+  #smallwood .sw-readout b{font-size:2.35rem}
+  #smallwood .sw-meter{margin:4px 0}
+  #smallwood .sw-drive{gap:0}
+  #smallwood .sw-drive button{min-height:38px}
+  #smallwood header{flex-wrap:wrap}
+  #smallwood header>div{flex:1}
+  #smallwood .sw-tag{font-size:.6rem}
+  #smallwood nav{gap:4px}
+  #smallwood h1{font-size:1.9rem}
+}
+@media(max-width:670px){
+  #smallwood header>div{flex:0 0 100%}
+  #smallwood .sw-turn{top:calc(max(12px,env(safe-area-inset-top)) + 116px);font-size:.82rem}
+  #smallwood nav{width:100%}
+  #smallwood button[data-action=exit]{margin-left:auto;padding:6px 10px;font-size:.76rem}
+}
+@media(max-width:387px){
+  #smallwood nav{gap:2px}
+  #smallwood button[data-action=exit]{padding:4px;min-width:0;white-space:normal;line-height:1.1}
+}
+@media(max-height:505px) and (orientation:landscape){
+  #smallwood{--rim:8px}
+  #smallwood header{top:8px}
+  #smallwood .sw-turn{top:64px;font-size:.8rem;padding:6px 8px}
+  #smallwood h1{font-size:1.48rem}
+  #smallwood header>div{flex:1}
+  #smallwood nav{width:auto}
+  #smallwood .sw-note{top:19%;max-width:60vw}
+  #smallwood [data-action=map]{width:84px}
+  #smallwood .sw-pads button{height:48px;width:56px}
+  #smallwood:not(.atlas) aside,#smallwood .sw-dash{bottom:62px}
+  #smallwood .sw-readout b{font-size:1.8rem}
+  #smallwood.atlas aside{grid-template-columns:1fr 205px;min-width:0}
+  #smallwood.atlas [data-action=map]{grid-column:1;grid-row:1/5;width:min(55vw,90dvh)}
+  #smallwood.atlas h2,#smallwood.atlas p,#smallwood.atlas aside>div,#smallwood.atlas a{grid-column:2}
+  #smallwood.atlas aside button{padding-inline:10px}
+}
